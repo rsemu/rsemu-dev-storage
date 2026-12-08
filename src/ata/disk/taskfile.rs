@@ -366,7 +366,7 @@ impl AtaDisk {
             return 0;
         }
         let at = state.pos;
-        let n = core::cmp::min(dst.len(), state.buf.len().saturating_sub(at));
+        let n = ::core::cmp::min(dst.len(), state.buf.len().saturating_sub(at));
         if n == 0 {
             return 0;
         }
@@ -393,7 +393,7 @@ impl AtaDisk {
             return 0;
         }
         let at = state.pos;
-        let n = core::cmp::min(src.len(), state.buf.len().saturating_sub(at));
+        let n = ::core::cmp::min(src.len(), state.buf.len().saturating_sub(at));
         if n == 0 {
             return 0;
         }

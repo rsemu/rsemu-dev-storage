@@ -80,7 +80,7 @@ fn write_enable(part: &SpiNor) {
 /// `03h` at `addr` for `len` bytes.
 fn read(part: &SpiNor, addr: u32, len: usize) -> Vec<u8> {
     let mut req = alloc::vec![CMD_READ, (addr >> 16) as u8, (addr >> 8) as u8, addr as u8,];
-    req.extend(core::iter::repeat_n(0u8, len));
+    req.extend(::core::iter::repeat_n(0u8, len));
     frame(part, &req)[4..].to_vec()
 }
 
@@ -397,7 +397,7 @@ fn dummy_phases_count_clocks_whatever_width_they_are_clocked_at() {
         (CMD_FAST_READ_DUAL_OUT, 1, 1),
     ] {
         let mut req = alloc::vec![cmd, 0, 0, 0x30];
-        req.extend(core::iter::repeat_n(0xffu8, bytes));
+        req.extend(::core::iter::repeat_n(0xffu8, bytes));
         req.extend([0, 0, 0]);
         let out = frame_on(&part, lines, &req);
         assert_eq!(&out[4 + bytes..], b"clk", "{cmd:02x}h on {lines} line(s)");
@@ -1145,8 +1145,8 @@ fn fast_read(
 ) -> Vec<u8> {
     let mut req = alloc::vec![cmd, (addr >> 16) as u8, (addr >> 8) as u8, addr as u8];
     req.push(first);
-    req.extend(core::iter::repeat_n(0xffu8, dummy - 1));
-    req.extend(core::iter::repeat_n(0u8, len));
+    req.extend(::core::iter::repeat_n(0xffu8, dummy - 1));
+    req.extend(::core::iter::repeat_n(0u8, len));
     frame_on(part, lines, &req)[4 + dummy..].to_vec()
 }
 

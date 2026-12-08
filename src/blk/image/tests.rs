@@ -19,7 +19,8 @@ fn scratch(name: &str) -> PathBuf {
     path.push(alloc::format!(
         "rsemu-blk-{}-{}-{name}",
         std::process::id(),
-        core::sync::atomic::AtomicU64::new(0).fetch_add(1, core::sync::atomic::Ordering::Relaxed)
+        ::core::sync::atomic::AtomicU64::new(0)
+            .fetch_add(1, ::core::sync::atomic::Ordering::Relaxed)
     ));
     path
 }

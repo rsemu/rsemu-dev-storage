@@ -42,10 +42,10 @@ pub const DEFAULT_SLOT: &str = "sd0";
 /// socket soldered to it — and because the controller is usually constructed
 /// before the card.
 pub mod slots {
+    use ::core::fmt;
     use alloc::string::String;
     use alloc::sync::Arc;
     use alloc::vec::Vec;
-    use core::fmt;
 
     use super::card::SdCard;
     use crate::core::error::Result;
@@ -109,7 +109,7 @@ pub mod slots {
         /// The caller has the names and makes the message; handing the card
         /// back rather than dropping it means a host that loses the race still
         /// has something to put somewhere else.
-        pub fn insert(&self, card: Arc<SdCard>) -> core::result::Result<(), Arc<SdCard>> {
+        pub fn insert(&self, card: Arc<SdCard>) -> ::core::result::Result<(), Arc<SdCard>> {
             let mut slot = self.card.lock();
             if slot.is_some() {
                 return Err(card);
@@ -149,7 +149,7 @@ pub mod slots {
     ///
     /// # Errors
     ///
-    /// [`crate::Error::Config`] if another kind of host object is already open
+    /// [`crate::core::Error::Config`] if another kind of host object is already open
     /// under that name, which is a collision between two host modules rather
     /// than anything a machine file can cause.
     pub fn open(hosts: &HostObjects, name: &str) -> Result<Arc<Slot>> {
@@ -195,7 +195,7 @@ pub mod slots {
 ///
 /// # Errors
 ///
-/// [`crate::Error::Config`] if something already claimed one of the names.
+/// [`crate::core::Error::Config`] if something already claimed one of the names.
 pub fn register(registry: &mut crate::core::Registry) -> crate::core::error::Result<()> {
     card::register(registry)?;
     #[cfg(feature = "dev-emmc")]
@@ -207,7 +207,7 @@ pub fn register(registry: &mut crate::core::Registry) -> crate::core::error::Res
 ///
 /// # Errors
 ///
-/// [`crate::Error::Config`] if a class is already bound.
+/// [`crate::core::Error::Config`] if a class is already bound.
 pub fn bind(bindings: &mut crate::machine::Bindings) -> crate::core::error::Result<()> {
     card::bind(bindings)?;
     #[cfg(feature = "dev-emmc")]

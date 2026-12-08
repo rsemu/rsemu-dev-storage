@@ -122,13 +122,13 @@
 //! **No emulator source of any licence was consulted, and no operating
 //! system's ATAPI or SCSI driver was opened** (`CLAUDE.md`, provenance).
 
+use ::core::fmt;
 use alloc::boxed::Box;
 use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::sync::Arc;
 use alloc::vec;
 use alloc::vec::Vec;
-use core::fmt;
 
 use super::disk::{
     AtaDisk, CTL_NIEN, CTL_SRST, DEV_OBSOLETE, DEV_SELECT, ERR_ABRT, Position, Reg, ST_BSY, ST_DRQ,
@@ -849,7 +849,7 @@ impl AtapiDrive {
         }
         state.pos = at + 2;
         if state.pos >= state.buf.len() {
-            let cdb = core::mem::take(&mut state.buf);
+            let cdb = ::core::mem::take(&mut state.buf);
             state.pos = 0;
             state.status &= !ST_DRQ;
             state.stage = Stage::Idle;
@@ -900,7 +900,7 @@ impl AtapiDrive {
             u64::from(state.byte_count & !1)
         };
         let limit = limit.max(2);
-        let n = core::cmp::min(limit, xfer.left);
+        let n = ::core::cmp::min(limit, xfer.left);
         let mut buf = alloc::vec![0u8; n as usize];
         let taken = xfer.taken;
         let ok = match &xfer.from {
@@ -1201,7 +1201,7 @@ impl AtapiDrive {
     /// was asked for, and an allocation length of zero is a successful command
     /// that moves nothing.
     fn data_in(&self, state: &mut Volatile, mut bytes: Vec<u8>, alloc_len: u64) {
-        let n = core::cmp::min(bytes.len() as u64, alloc_len);
+        let n = ::core::cmp::min(bytes.len() as u64, alloc_len);
         if n == 0 {
             self.good(state);
             return;
@@ -1761,7 +1761,7 @@ impl TaskfileDevice for AtapiDrive {
             return 0;
         }
         let at = state.pos;
-        let n = core::cmp::min(dst.len(), state.buf.len().saturating_sub(at));
+        let n = ::core::cmp::min(dst.len(), state.buf.len().saturating_sub(at));
         if n == 0 {
             return 0;
         }
@@ -1784,14 +1784,14 @@ impl TaskfileDevice for AtapiDrive {
             return 0;
         }
         let at = state.pos;
-        let n = core::cmp::min(src.len(), state.buf.len().saturating_sub(at));
+        let n = ::core::cmp::min(src.len(), state.buf.len().saturating_sub(at));
         if n == 0 {
             return 0;
         }
         state.buf[at..at + n].copy_from_slice(&src[..n]);
         state.pos = at + n;
         if state.pos >= state.buf.len() {
-            let cdb = core::mem::take(&mut state.buf);
+            let cdb = ::core::mem::take(&mut state.buf);
             state.pos = 0;
             state.status &= !ST_DRQ;
             state.stage = Stage::Idle;
@@ -1941,7 +1941,7 @@ fn ascii_field(dst: &mut [u8], text: &str) {
     for (slot, byte) in dst.iter_mut().zip(
         text.bytes()
             .map(|b| if b.is_ascii_graphic() { b } else { b' ' })
-            .chain(core::iter::repeat(b' ')),
+            .chain(::core::iter::repeat(b' ')),
     ) {
         *slot = byte;
     }

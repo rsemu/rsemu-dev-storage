@@ -113,11 +113,11 @@
 #[cfg(test)]
 mod tests;
 
+use ::core::fmt;
 use alloc::boxed::Box;
 use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::sync::{Arc, Weak};
-use core::fmt;
 
 use crate::core::device::{
     Device, DeviceClass, Export, ExportId, PropertySpec, RealizeCtx, ResetKind,
@@ -1701,8 +1701,9 @@ impl Device for Ncr53c710 {
     }
 
     fn export(&self, which: ExportId) -> Option<Export> {
-        (which == ExportId::SCSI_CONTROLLER)
-            .then(|| Export::Opaque(Arc::new(self.port()) as Arc<dyn core::any::Any + Send + Sync>))
+        (which == ExportId::SCSI_CONTROLLER).then(|| {
+            Export::Opaque(Arc::new(self.port()) as Arc<dyn ::core::any::Any + Send + Sync>)
+        })
     }
 
     fn save(&self, w: &mut ChunkWriter<'_>) -> Result<()> {

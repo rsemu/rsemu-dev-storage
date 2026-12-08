@@ -1,0 +1,478 @@
+[package]
+name          = "rsemu-dev-storage"
+version       = "0.1.0"
+edition       = "2024"
+# The floor rsemu holds to (its Cargo.toml says why); CI builds on it.
+rust-version  = "1.91"
+authors       = ["Karpeles Lab Inc."]
+license       = "MIT"
+description   = "Storage devices for the rsemu emulator: ATA, AHCI, NVMe, SCSI, SD, NOR flash, PSRAM, disk images"
+repository    = "https://github.com/rsemu/rsemu-dev-storage"
+homepage      = "https://github.com/rsemu/rsemu"
+readme        = "README.md"
+keywords      = ["emulator", "emulation", "no_std"]
+categories    = ["emulators", "no-std"]
+# What ships is what a dependent compiles: `src/` and the files it
+# `include_str!`s. Tests, docs, scripts and CI stay in the repository, and so
+# do the in-tree unit-test files, which only `cfg(test)` declares.
+exclude = [
+    "/.github",
+    "/docs",
+    "/scripts",
+    "/tests",
+    "/fuzz",
+    "/benches",
+    "/CLAUDE.md",
+    "/release-plz.toml",
+    "/CHANGELOG.md",
+    "/src/**/tests.rs",
+    "/src/**/tests/",
+    "/src/**/tests_*.rs",
+    "/src/**/*tests.rs",
+    "/src/**/conformance.rs",
+    "/machines/tests",
+]
+
+[dependencies]
+rsemu-core = { version = "0.1", default-features = false }
+rsemu-bus = { version = "0.1", default-features = false }
+fstool = { version = ">=0.4.26, <0.4.28", default-features = false, features = ["gzip", "zstd"], optional = true }
+
+[features]
+# `std` is a default feature, as in rsemu: `--no-default-features` is the
+# `no_std` build. A dependent names exactly the components it wants; every
+# component feature has the same name as in rsemu, and a name that belongs to
+# another rsemu crate is forwarded to it (docs/split/design.md §3).
+default = ["std"]
+
+# A Serial ATA host bus adapter as a PCI function (src/dev/ahci): the AHCI
+# 1.3.1 register block behind ABAR (base address register five), and -- the
+# part that matters -- a **bus master** that reads its own work out of guest
+# RAM. A driver builds a 32-entry command list, a received-FIS area and a
+# Physical Region Descriptor Table in its own memory, writes one bit into PxCI,
+# and the adapter fetches the command header, fetches the Register - Host to
+# Device FIS that *is* the ATA command, hands it to the drive, walks the PRDT
+# moving data between the drive's medium and the addresses it names, posts the
+# device's answering FIS into the received-FIS area, writes PRDBC back into the
+# command header and holds `INTA#` down until the driver clears PxIS and IS.
+#
+# Covers the generic host control registers (CAP/GHC/IS/PI/VS/CAP2) and the
+# per-port ones (PxCLB/PxFB/PxIS/PxIE/PxCMD/PxTFD/PxSIG/PxSSTS/PxSCTL/PxSERR/
+# PxSACT/PxCI), start and stop of the command list engine, the FIS receive
+# engine, command list override, COMRESET through PxSCTL.DET, the AHCI software
+# reset sequence's two control FISes, **both data transfer protocols** -- a PIO
+# command is announced by a PIO Setup FIS per block and ends on PxIS.PSS, a DMA
+# one ends on a D2H Register FIS and PxIS.DHRS -- and the error paths that stop
+# a port (taskfile error, PRD overflow, host bus error). NCQ, port multipliers,
+# FIS-based switching, command completion coalescing, enclosure management,
+# MSI/MSI-X and ATAPI are deliberately absent and CAP says so. **Every walk over
+# a guest-built structure is bounded**, and `fuzz/fuzz_targets/ahci_mmio.rs` is
+# why.
+#
+# The command set underneath is `dev-ata-disk`'s and is **not duplicated**: a
+# command reaches the drive through the taskfile seam
+# (src/dev/ata/disk/taskfile.rs), which loads the same command block registers a
+# port write would have left and runs the same dispatch, so the AT's IDE channel
+# and an AHCI port share one implementation. Written from the Serial ATA AHCI
+# Specification 1.3.1 (Intel) and Serial ATA Revision 1.0 for the FIS layouts;
+# no emulator source and no operating system's AHCI driver was opened
+# (ROADMAP.md 1). `no_std + alloc`, no `unsafe`, no dependencies. Needs
+# `bus-pci` for the function and `dev-ata-disk` for the drive.
+dev-ahci = ["rsemu-bus/bus-pci", "dev-ata-disk", "rsemu-core/dev-medium"]
+
+# An ATAPI CD-ROM (src/dev/ata/atapi.rs): the packet device that shares
+# `dev-ata-disk`'s cable and none of its command set. `PACKET` and its byte
+# count limit, the C/D + I/O interrupt reason handshake of ATA/ATAPI-6 §9.10,
+# IDENTIFY PACKET DEVICE with the 0xEB14 signature a driver detects the device
+# by, DEVICE RESET, and the sense/REQUEST SENSE mechanism that reports a failed
+# packet command. On top of that the SFF-8020i command subset a boot and an
+# install need: TEST UNIT READY, REQUEST SENSE, INQUIRY, READ CD-ROM CAPACITY,
+# READ(10), READ(12), SEEK(10), READ TOC formats 0 and 1, MODE SENSE(6) and
+# MODE SENSE(10) with pages 01h/0Dh/2Ah, START/STOP UNIT and PREVENT/ALLOW
+# MEDIUM REMOVAL. Everything else answers ILLEGAL REQUEST, which is how a
+# driver finds out what a drive has.
+#
+# The disc is a media slot of 2048-byte logical blocks -- an ISO 9660 image,
+# `--media cdrom=disc.iso`, or a host file through `dev-blk`. A 2352-byte raw
+# rip is **refused by name** rather than read as though it were cooked, and
+# audio tracks are not modelled at all: there is no READ CD and no audio play,
+# because half of either would be worse than an honest refusal.
+#
+# Implies `dev-ata-disk`, and that implication is the design rather than an
+# accident: the register file, the reset signature, the drive bay rendezvous
+# and the `AtaDevice` cable trait all live there, because they belong to the
+# *cable* and not to either command set. Written from T13's ATA/ATAPI-6 and
+# SFF-8020i, cited by clause; no emulator source and no operating system's
+# ATAPI or SCSI driver was opened (ROADMAP.md §1). `no_std + alloc`, no
+# `unsafe`, no dependencies.
+dev-ata-atapi = ["dev-ata-disk", "dev-disc", "rsemu-core/dev-medium"]
+
+# An ATA hard disk (src/dev/ata): the drive, and deliberately not a controller
+# -- "IDE" means the controller is *on the drive*, so the seam is the cable and
+# this is everything on the far side of it. The eight command block registers
+# with their two-deep 48-bit FIFOs, the Status and Error registers, the
+# busy/DRQ handshake in the order the two PIO protocols actually use it (a read
+# raises INTRQ at the start of every block, a write at the end), IDENTIFY
+# DEVICE and its 256 words, READ/WRITE SECTOR(S) and READ/WRITE MULTIPLE in
+# CHS, LBA28 and LBA48, SET MULTIPLE MODE, INITIALIZE DEVICE PARAMETERS -- the
+# command a BIOS uses to make its CHS translation and the drive's agree -- and
+# the software reset protocol. This is the **non-packet** device: IDENTIFY
+# PACKET DEVICE aborts, which is what a non-packet device does, and the packet
+# device is `dev-ata-atapi` below.
+#
+# Two front doors, one command set. The eight registers are the ribbon cable,
+# and `dev/ata/disk/taskfile` is the same command block as a **struct** for a
+# host adapter that has no cable to write -- loaded into the very same
+# registers, dispatched by the very same code, with its data phase running the
+# same busy/DRQ handshake in bulk. `dev-pc-ide` uses the first and `dev-ahci`
+# uses the second, and neither has a copy of the decode. The `dma` property
+# (default false) turns on the DMA data transfer protocols and the READ/WRITE
+# DMA family: off is the honest default for an AT cable, which has no bus master
+# on it, and a bus-mastering adapter's machine file turns it on. Takes a media slot
+# rather than `fstool`, for the same reason `dev-sd-card` and `dev-flash-cfi`
+# do. Written from T13's ATA/ATAPI-6; no emulator source and no operating
+# system's ATA driver was opened (ROADMAP.md §1). `no_std + alloc`, no
+# `unsafe`, no dependencies.
+dev-ata-disk = ["rsemu-core/dev-medium"]
+
+# Real disk-image backing (src/dev/blk): a guest drive whose bytes are a host
+# *file* rather than a buffer, so a sparse 16 GiB disk costs no RAM and a
+# snapshot does not write 16 GiB. Adds `fstool` (Karpelès Lab, MIT -- named as
+# a permitted dependency in CLAUDE.md) and with it the image formats: sparse
+# **raw**, **qcow2** (v2/v3, read/write, allocate-on-write, compressed
+# clusters, backing files), UDIF **DMG** and DiskCopy 4.2. **Not** the
+# encrypted containers: LUKS, qcow2 encryption and encrypted DMG are separate
+# `fstool` features this crate does not ask for, so `ImageOptions::password`
+# has nothing to unlock -- see the `fstool` dependency comment above for what
+# enabling them would cost. No format is parsed here and none should ever be -- ROADMAP.md
+# §7.1 puts controllers on `fstool::BlockDevice` "rather than on a parallel
+# rsemu invention", and this feature is about a hundred lines of adapter:
+# `&mut self` to `&self` behind a `core::sync` lock, `std::io::Error` to
+# `BusError`, and a snapshot policy that references the image instead of
+# copying it. A run reaches it through the media slot the machine file already
+# names (`rsemu run pc-at --drive hd0=disk.qcow2`), so no machine description
+# and no host adapter changes, and `--hd0 disk.img` still binds bytes: **both
+# paths work**, and the media slot is what keeps `dev-ata-disk` `no_std`.
+#
+# One of the two documented `std` exceptions to the `no_std` rule (CLAUDE.md),
+# so `--no-default-features` excludes it. `default-features = false` on
+# `fstool` drops its CLI's line editor and most codecs; `gzip` and `zstd` are
+# what a qcow2 with compressed clusters needs, and both are served by
+# `compcol`, which is permitted already. Needs `dev-medium` to have a seam to
+# supply, and nothing else: what it backs may be an ATA drive, an NVMe namespace
+# or a `virtio.blk`.
+#
+# **What this still costs, and where the rest of it lives.** An
+# `--all-features` build carries ten crates besides `rsemu`. Six are Karpeles
+# Lab and MIT -- `fstool`, `compcol`, `pktkit`, `oxideav-png`, `intl`,
+# `charcode`. The other four are one chain:
+#
+#     fstool -> uuid (v4) -> getrandom -> libc, cfg-if
+#
+# `uuid` is a non-optional dependency of `fstool` with its `v4` feature on, and
+# `v4` is what needs an entropy source. So `libc` -- which CLAUDE.md's
+# dependency policy names as one this project does not take, and which does not
+# link on `*-linux-fullrust` -- now arrives through *randomness*, not through
+# an ioctl: `fstool` 0.4.26 put its own `BLKGETSIZE64` and friends behind a
+# `unix-host` feature this crate does not enable. Making `uuid` optional, or
+# dropping `v4` in favour of an identifier `fstool` derives itself, would take
+# all four out at once. That is an upstream change; the default `cargo tree` is
+# still exactly `rsemu`, which is what CI gates on.
+#
+# The list has been much longer. 0.4.25 dropped `caseless` (hashing APFS
+# directory-entry names through `intl` instead), `thiserror`, `encoding_rs`,
+# `crc32fast` and `crc32c`, taking `unicode-normalization`, `tinyvec`,
+# `tinyvec_macros`, `thiserror-impl`, `rustc_version` and `semver` with them --
+# 33 crates to 23. 0.4.26 then gated `serde`, `serde_json`, `toml` and `log`
+# behind capability features, which took `serde_core`, `serde_derive`,
+# `serde_spanned`, `toml_datetime`, `toml_parser`, `toml_writer`, `winnow`,
+# `zmij`, `syn`, `quote`, `proc-macro2`, `unicode-ident`, `itoa`, `memchr`,
+# `indexmap`, `hashbrown` and `equivalent` out -- 23 to 10.
+#
+# 0.4.26 is also a floor rather than a preference: `tinyvec` 1.13.0 does not
+# compile on rustc 1.98.0, and before 0.4.25 it was reachable from any
+# `--all-features` build through `caseless -> unicode-normalization`.
+dev-blk = ["std", "rsemu-core/dev-medium", "dep:fstool"]
+
+# DfuSe (`.dfu`) firmware images (src/dev/dfuse.rs): ST's UM0391 container, and
+# the `dfu.loader` device that writes it in. A `.dfu` is how STM32 firmware is
+# distributed and what `dfu-util` and STM32CubeProgrammer flash, and unlike a
+# `.bin` it carries a **load address per element**, grouped into targets (one
+# per alternate setting: internal flash, option bytes). A media slot is
+# `{name, bytes}` and no address travels with it, so the piece that understands
+# the container is a device on the `arm.loader` / `x86.linuxboot` pattern: it
+# takes the slot, parses it, and puts every element where the file says, at bind
+# and at cold reset.
+#
+# The parser validates rather than trusts -- prefix, DFUImageSize against the
+# real length, every target and element header against the bytes present, the
+# suffix's signature, bLength and bcdDFU, the CRC (DFU's uninverted convention),
+# no overlapping elements, and that something is mapped where each one lands --
+# and every refusal names an offset. `fuzz/fuzz_targets/dfuse_image.rs` is the
+# target that keeps it that way. Written from ST UM0391 and the USB-IF DFU 1.1
+# class specification; `dfu-util` is GPL-2.0 and no emulator or flasher source
+# was opened (ROADMAP.md §1). `no_std + alloc`, no `unsafe`, no dependencies.
+dev-dfuse = []
+
+# What a **CD** is (src/dev/disc.rs): the disc, one level above `dev-medium`'s
+# bytes-by-offset. Sector layout (2048-byte user data and 2352-byte raw frames,
+# told apart by ECMA-130 §14.1's sync pattern rather than by a modulus -- 2048
+# and 2352 share a factor of 16, so a length can divide evenly by both), Mode 1
+# and Mode 2 Form 1 user-data extraction, the LBA-to-minute/second/frame
+# conversion with §20's 150-frame lead-in, and a one-data-track table of
+# contents synthesised from an image that carries none.
+#
+# Its own feature, beside `dev-medium` rather than inside it, because the two
+# answer different questions: `medium` is where the bytes come from and every
+# block device in the tree has one, `disc` is what those bytes *are* and only a
+# CD needs it. A `riscv-virt` build has a `virtio.blk` and no business compiling
+# the Red Book. Two devices use it and share no bus -- `dev-ata-atapi`, a packet
+# device on an ATA cable or a Serial ATA port, and `dev-amiga`'s CD32
+# mechanism behind Akiko -- so neither may own it and neither depends on the
+# other. Written from ECMA-130 and ECMA-119, cited by clause; no emulator source
+# consulted. Implies `dev-medium`. `no_std + alloc`, no `unsafe`, no
+# dependencies.
+dev-disc = ["rsemu-core/dev-medium"]
+
+# An eMMC (src/dev/sd/emmc.rs), `mmc.emmc`: the SD card model's protocol with
+# the MMC differences JEDEC JESD84-B51 draws -- CMD1 SEND_OP_COND with the
+# sector-mode OCR, the host-given RCA of CMD3, CMD8 SEND_EXT_CSD and CMD6
+# SWITCH over the EXT_CSD modes segment (bus width, HS timing, partition
+# config), the MMC CID and CSD, and the boot and RPMB partitions
+# PARTITION_ACCESS selects (RPMB's authenticated frames are not modelled).
+# Multi-block transfers and CMD23 are the card model's. The user area comes
+# from a media slot (`--media emmc=`) or a run's drive; the partitions and
+# the EXT_CSD modes are in the snapshot. Soldered: it sits in its named slot
+# with no card detect. `no_std + alloc`, no `unsafe`, no dependencies.
+dev-emmc = ["dev-sd-card", "rsemu-core/dev-medium"]
+
+# Parallel NOR flash (src/dev/flash/cfi): the Common Flash Interface query
+# structure and the Intel/Sharp extended command set (CFI id 0x0001) -- status
+# register, word program, the 0xe8 write buffer, block erase and the block lock
+# bits -- with the semantics that make flash *flash*: a program can only clear
+# bits, an erase costs a whole block, blocks may differ in size, and a read
+# during a command answers with status rather than data. Models an interleaved
+# bus honestly, so the two x16 parts a board hangs on 32 bits each have their
+# own state machine. The backing store is a media slot, not `fstool`: the
+# contents are a flat image, and a disk-image crate would drag `std` into a
+# `no_std` device for nothing. Written from JEDEC JESD68.01 and the Intel
+# StrataFlash P30 datasheet. `no_std + alloc`, no dependencies.
+#
+# `command-set = "amd"` makes the same part speak the AMD/Fujitsu standard set
+# (CFI id 0x0002) instead, as a Spansion S29JL064J does: unlock cycles,
+# autoselect with the three-word device ID, the AMD primary extended query,
+# program, unlock bypass, sector and chip erase, erase suspend/resume, the
+# Secured Silicon Region and `WP#` boot-sector protection, in word (x16) or byte
+# (x8) addressing. Written from the S29JL064J datasheet. Intel stays the
+# default, so no existing board changes.
+#
+# This is the device a UEFI build needs to *keep* a variable: the write path is
+# what installs `gEfiVariableWriteArchProtocolGuid`, and RAM cannot provide it.
+#
+# `dev-medium` because a part a guest *writes* is a storage device: the contents
+# can be backed by a host file through the same seam `ata.disk` uses, and
+# `Device::flush` writes them back at the end of a run. That feature is empty --
+# it adds no dependency and pulls in one `no_std` module.
+dev-flash-cfi = ["rsemu-core/dev-medium"]
+
+# Serial NOR flash (src/dev/flash/spinor.rs): a Winbond **W25Q**-class SPI part
+# -- the chip on the back of nearly every board with an SoC on the front. The
+# JEDEC id (9Fh), read (03h), fast read (0Bh) and the dual/quad forms, page
+# program (02h), 4 KiB sector / 32 KiB / 64 KiB block / chip erase, the three
+# status registers with their BUSY and WEL bits, the block-protection bits,
+# 3- and 4-byte addressing, continuous read mode, deep power-down and the
+# 66h/99h software reset. It is an `SpiSlave`, so the same model answers a
+# controller that hands it a word, one that clocks it bit by bit, and a guest
+# bit-banging GPIO -- and it carries the semantics that make flash *flash*: a
+# program can only clear bits, an erase costs a whole granule, and an
+# instruction cut short by the chip select is not executed at all. Written from
+# the Winbond W25Q128JV datasheet. `family = "n25q"` (the default for
+# manufacturer 0x20) switches to a Micron N25Q-class part instead, from Micron's
+# N25Q128A datasheet: quad and dual commands without a QE bit, dummy clocks
+# from the volatile configuration register (85h/81h, B5h/B1h, 65h/61h), XIP,
+# the protocol bits, the flag status register and the BP3/TB protection.
+# Needs `bus-spi`.
+#
+# `dev-medium` for the reason `dev-flash-cfi` has it: what a guest programs
+# into the part can be backed by a host file (`--drive firmware=flash.bin`)
+# and `Device::flush` writes it back at the end of a run. That feature is
+# empty -- no dependency, one `no_std` module.
+dev-flash-spinor = ["rsemu-bus/bus-spi", "rsemu-core/dev-medium"]
+
+# An NCR 5380 SCSI Interface Device (src/dev/ncr5380.rs): the third initiator,
+# and the simplest part of the three -- a bus transceiver with a register file
+# rather than a sequencer. Eight registers (Current SCSI Data / Output Data,
+# Initiator Command, Mode, Target Command, Current SCSI Bus Status / Select
+# Enable, Bus and Status / Start DMA Send, Input Data, and the Reset
+# Parity/Interrupt strobe), a latch per SCSI signal, and the initiator's whole
+# protocol left where the 5380 leaves it -- in software: arbitration through
+# ARBITRATE/AIP/LA, selection by asserting SEL with two IDs on the data bus,
+# and both transfer shapes, programmed I/O where the host asserts and releases
+# ACK itself and pseudo-DMA where each /DACK cycle moves a byte and the phase
+# mismatch of datasheet section 8.5 ends the transfer. Two properties describe
+# a board's address decode without naming a board: `stride`, how far apart the
+# board put the chip's three register selects, and `dack`, the address bit that
+# also asserts /DACK -- a Macintosh Plus is 16 and 0x100. Target role, parity
+# and EOP are not modelled and the module documentation says so and says why.
+# Written from the NCR 5380 SCSI Interface Chip Design Manual (NCR
+# Microelectronics, May 1985), quoted by section on the bits it justifies, and
+# X3.131 for the phases; no emulator source and no operating system's SCSI
+# driver was opened -- the Linux NCR5380.c is GPL-2.0 and off limits
+# (ROADMAP.md 1). `no_std + alloc`, no `unsafe`, no dependencies.
+dev-ncr5380 = ["dev-scsi", "rsemu-core/dev-medium"]
+
+# An NCR 53C710 SCSI I/O Processor (src/dev/ncr53c710.rs): the other initiator,
+# and a processor rather than a peripheral. The sixty-four-register file in the
+# data manual's own numbering, with the chip's big-endian mode as one property
+# so that a 68000-family board reads ISTAT where an Amiga's driver polls it; the
+# whole interrupt model (ISTAT's ABRT/RST/SIGP/CON/SIP/DIP over DSTAT masked by
+# DIEN and SSTAT0 masked by SIEN, each status register clearing its own summary
+# bit on a read); and a SCRIPTS processor that fetches its own instructions out
+# of guest memory and masters the bus for them -- Block Move in all three
+# addressing forms with the manual's phase-mismatch ending, the I/O instructions
+# (Select, Wait Disconnect, Wait Reselect, Set, Clear) and the register
+# read/write ALU with its carry, Jump/Call/Return/Interrupt conditional on
+# phase, on SFBR under a mask or on the carry, and Memory Move -- whose
+# destination may be this chip's own registers, which is what a driver that
+# patches its own program needs. Target role and synchronous transfer are not
+# modelled and the module documentation says so. Written from the NCR 53C710
+# Data Manual and X3.131-1994; no emulator source, no FPGA reimplementation and
+# no Kickstart disassembly (ROADMAP.md §1). `no_std + alloc`, no `unsafe`, no
+# dependencies.
+dev-ncr53c710 = ["dev-scsi", "rsemu-core/dev-medium"]
+
+# An NVM Express controller as a PCI function (src/dev/nvme): the NVMe 1.4
+# register block behind a 64-bit BAR, and -- the part that matters -- a **bus
+# master** that reads its own work out of guest RAM. A driver builds a
+# submission queue, a completion queue and a Physical Region Page list in its
+# own memory, writes one doorbell, and the controller fetches the 64-byte
+# command, walks the PRP chain, moves the data to or from the namespace's
+# medium, writes a 16-byte completion with its phase tag, and holds `INTA#`
+# down until the host's completion queue head doorbell catches up. That makes
+# it the first device in this tree that is neither programmed I/O nor
+# third-party DMA through an 8237.
+#
+# Covers the controller registers (CAP/VS/INTMS/INTMC/CC/CSTS/AQA/ASQ/ACQ and
+# the doorbell array), enable and Controller Reset with the configuration
+# checks that gate CSTS.RDY, shutdown notification with a real medium flush,
+# the admin command set (Create/Delete I/O Queue, Identify, Set/Get Features,
+# Get Log Page, Abort, and an Asynchronous Event Request held outstanding
+# because nothing generates an event), and the NVM command set (Flush, Read,
+# Write, Write Zeroes). MSI/MSI-X and SGLs are deliberately absent and the
+# module says why. **Every walk over a guest-built PRP chain is bounded**, and
+# `fuzz/fuzz_targets/nvme_mmio.rs` is why.
+#
+# The namespace is a `dev::medium::Medium`, the same seam an ATA drive's platter
+# uses, so `--drive nvme0=disk.qcow2` works here for the same reason and no
+# image format is parsed (ROADMAP.md 7.1). Written from the freely published
+# NVM Express Base Specification 1.4 and the PCI Local Bus Specification; no
+# emulator source was consulted (ROADMAP.md 1). `no_std + alloc`, no `unsafe`,
+# no dependencies. Needs `bus-pci` for the function and `dev-medium` for the
+# medium seam.
+dev-nvme = ["rsemu-bus/bus-pci", "rsemu-core/dev-medium"]
+
+# QSPI pseudo-static RAM (src/dev/psram.rs): an AP Memory **APS6404L**-class
+# part -- the two to eight megabytes of RAM a microcontroller board hangs off
+# its OCTOSPI when the die's own SRAM runs out. Read (03h), fast read (0Bh),
+# fast read quad (EBh), write (02h) and quad write (38h), the 35h/F5h QPI mode
+# switch that makes *every* phase four wires, the 1 KiB linear-burst wrap and
+# C0h's toggle to 32 bytes, 9Fh identification, and the 66h/99h reset. It is an
+# `SpiSlave`, and the first part on this fabric whose frames are not all one
+# wire wide: `bus-spi` carries `Lines` per phase and `stm32.octospi` passes
+# `CCR`'s width fields straight through. It also carries the constraint that
+# makes pseudo-static RAM a device rather than memory -- **tCEM**, the maximum
+# time the chip select may stay low before the array goes unrefreshed -- as a
+# cycle budget the part checks and reports. Written from the APS6404L
+# datasheet. Needs `bus-spi`.
+dev-psram-qspi = ["rsemu-bus/bus-spi"]
+
+# The name `dev-riscv`, which `rsemu-dev-platform` owns: a flag here, because the code
+# here checks it; `rsemu-dev-platform` turns it on in this crate where it depends on it.
+dev-riscv = ["rsemu-core/dev-fdt"]
+
+# A SCSI bus, and a direct-access target on it (src/dev/scsi). The same split
+# `dev-ata-disk` draws, drawn again for a bus that genuinely has two parts: an
+# initiator and a target speaking a defined protocol over a shared cable. The
+# `Target` trait *is* the cable -- select me, tell me which phase you are
+# requesting, move these bytes, let go -- and it names no command opcode, so a
+# CD-ROM target added later is a new target rather than a new controller. `Bus`
+# is the cable itself: eight addresses, a rendezvous under a name
+# (`bus = "scsi0"`) exactly as `dev-ata-disk`'s drive bays are.
+#
+# `scsi.disk` is the one target this feature ships: the phase machine
+# (arbitration through message in), fixed-format sense data, and the
+# direct-access command set an operating system of 1990 issues -- TEST UNIT
+# READY, REQUEST SENSE, INQUIRY with vital product data pages 00h and 80h,
+# MODE SENSE(6) and (10) with pages 01h/03h/04h, MODE SELECT(6) and (10),
+# READ CAPACITY, READ(6)/(10), WRITE(6)/(10), SEEK, VERIFY, SYNCHRONIZE CACHE,
+# READ DEFECT DATA, START STOP UNIT, RESERVE/RELEASE, SEND DIAGNOSTIC and
+# PREVENT ALLOW MEDIUM REMOVAL. Everything else answers ILLEGAL REQUEST, which
+# is how a driver finds out what a drive has. Disconnection is deliberately not
+# modelled and the module documentation says so and says why. Backed by
+# `dev-medium`, so `--media hd0=disk.hdf` and `--drive hd0=disk.qcow2` both
+# work. Written from X3.131-1994 (SCSI-2), cited by clause; no emulator source
+# and no operating system's SCSI driver was opened (ROADMAP.md §1).
+# `no_std + alloc`, no `unsafe`, no dependencies.
+dev-scsi = ["rsemu-core/dev-medium"]
+
+# An SD memory card (src/dev/sd): the protocol, not a controller. The command
+# set (CMD0/CMD8/ACMD41 initialisation, CMD2/CMD3 identification, CMD7 select,
+# CMD9/CMD10 register reads, CMD16/CMD17/CMD18/CMD23/CMD24/CMD25 transfers,
+# CMD12 stop, CMD32/33/38 erase, CMD6 switch and ACMD6/13/51), the nine-state
+# machine of Physical Layer Table 4-35, the R1/R1b/R2/R3/R6/R7 response shapes,
+# the OCR/CID/CSD/SCR registers with real CRC7s, and both addressing modes --
+# standard capacity counts bytes, high capacity counts 512-byte blocks, and a
+# CSD of the matching version is generated for each. Controller-agnostic on
+# purpose: an SPI-mode card and an SD-mode card are the same die, so an SPI
+# controller hangs off this same model rather than a second one. Backed by a
+# media slot rather than `fstool`, for the same reason `dev-flash-cfi` is.
+# Written from the SD Association's freely published Physical Layer Simplified
+# Specification. `no_std + alloc`, no `unsafe`, no dependencies.
+#
+# `dev-medium` because a card is removable: the socket publishes
+# `ExportId::REMOVABLE_MEDIA` so a host can change the card in it while the
+# machine runs, through the same seam every other drive uses.
+dev-sd-card = ["rsemu-core/dev-medium"]
+
+# A Western Digital WD33C93A SCSI Bus Interface Controller (src/dev/wd33c93.rs):
+# the initiator half. Two host addresses and twenty-six registers behind an
+# auto-incrementing Address register, the Auxiliary Status and SCSI Status
+# registers with the whole interrupt code table of datasheet §6.2.19, and three
+# levels of command: the Level I signal commands (Reset, Abort, Assert ATN,
+# Negate ACK, Disconnect, Set IDI), the simple Level II ones (Select with and
+# without ATN, Transfer Info) where the host walks the phases itself, and the
+# combination Select-And-Transfer, where the chip's own microprocessor runs the
+# entire SCSI operation and raises one interrupt, updating the Command Phase
+# register at each step so a termination says where it stopped. Both data paths:
+# polled I/O through the Data register with DBR in Auxiliary Status, and a
+# `DmaPort` seam a board's DMA controller fills in. Target-role commands answer
+# the invalid-command interrupt -- this chip is an initiator. Written from
+# Western Digital's WD33C93A data sheet and application notes (November 1990),
+# cited by section. `no_std + alloc`, no `unsafe`, no dependencies.
+dev-wd33c93 = ["dev-scsi", "rsemu-core/dev-medium"]
+
+# Pulls in `std`. Without it the crate is `no_std + alloc`, which CI builds on
+# every commit — the emulation core must never depend on `std` (ROADMAP.md §0).
+std = ["rsemu-bus/std", "rsemu-core/std"]
+
+[lints.rust]
+# Scoped `#[allow(unsafe_code)]` only in the subsystems rsemu's CLAUDE.md lists.
+unsafe_code       = "deny"
+missing_docs      = "warn"
+unreachable_pub   = "warn"
+
+[lints.clippy]
+# Guest arithmetic wraps by definition, so the intent is spelled out at every
+# site rather than inherited from the build profile.
+arithmetic_side_effects = "allow"
+
+# See rsemu's Cargo.toml: full DWARF makes the test binaries enormous.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]

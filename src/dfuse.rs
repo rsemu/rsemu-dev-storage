@@ -898,7 +898,7 @@ impl Loader {
         element: &Element,
         at: u64,
         space: &AddressSpace,
-        cause: &impl core::fmt::Display,
+        cause: &impl ::core::fmt::Display,
     ) -> Error {
         bad(format!(
             "element {n} of this DfuSe image is {} byte(s) at {:#x} and space `{}` refused the \

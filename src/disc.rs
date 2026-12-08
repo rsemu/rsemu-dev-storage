@@ -435,7 +435,7 @@ impl Disc {
                         .map_err(|e| medium::error_at(file_at, e))?;
                     let from = user_data_at(&frame);
                     let take =
-                        core::cmp::min(USER_BYTES as usize - within, dst.len() - done as usize);
+                        ::core::cmp::min(USER_BYTES as usize - within, dst.len() - done as usize);
                     dst[done as usize..done as usize + take]
                         .copy_from_slice(&frame[from + within..from + within + take]);
                     done += take as u64;

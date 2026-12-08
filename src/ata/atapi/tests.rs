@@ -833,7 +833,7 @@ fn taskfile_packet(cd: &AtapiDrive, command: &[u8], limit: u16, dma: bool) -> (V
     acmd[..command.len()].copy_from_slice(command);
     let mut at = 0usize;
     while let Phase::Packet { bytes } = phase {
-        let want = core::cmp::min(bytes as usize, acmd.len() - at);
+        let want = ::core::cmp::min(bytes as usize, acmd.len() - at);
         let did = TaskfileDevice::taskfile_write(cd, &acmd[at..at + want]) as usize;
         assert!(did > 0);
         at += did;

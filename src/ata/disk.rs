@@ -132,12 +132,12 @@
 //! **No emulator source was consulted and no operating system's ATA driver was
 //! opened** (`CLAUDE.md`, provenance).
 
+use ::core::fmt;
 use alloc::boxed::Box;
 use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::sync::Arc;
 use alloc::vec::Vec;
-use core::fmt;
 
 use crate::core::device::{Device, DeviceClass, PropertySpec, RealizeCtx, ResetKind};
 use crate::core::error::{BusError, Error, Result};
@@ -1385,7 +1385,7 @@ impl AtaDisk {
         let mut count = u64::from(xfer.block).min(xfer.left);
         // The buffer the last block used, emptied: a transfer of many blocks
         // allocates once rather than once a block.
-        let mut buf = core::mem::take(&mut state.buf);
+        let mut buf = ::core::mem::take(&mut state.buf);
         buf.clear();
         buf.resize((count * SECTOR) as usize, 0);
         if self.media.read_at(xfer.next * SECTOR, &mut buf).is_err() {

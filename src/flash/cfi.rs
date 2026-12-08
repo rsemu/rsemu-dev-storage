@@ -97,12 +97,12 @@
 //!
 //! No emulator source of any licence was consulted.
 
+use ::core::fmt;
 use alloc::boxed::Box;
 use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::sync::Arc;
 use alloc::vec::Vec;
-use core::fmt;
 
 use crate::core::device::{Device, DeviceClass, PropertySpec, RealizeCtx, ResetKind};
 use crate::core::error::{BusError, Error, Result};
@@ -910,7 +910,7 @@ impl Array {
             return;
         }
         let cmd = (value & 0xff) as u8;
-        match core::mem::replace(&mut chip.pending, Pending::None) {
+        match ::core::mem::replace(&mut chip.pending, Pending::None) {
             // The AMD set's sequences cannot be pending on an Intel part —
             // nothing but a hand-built snapshot puts them there — and one that
             // is has nothing to continue, so the cycle starts afresh.
@@ -962,7 +962,7 @@ impl Array {
             }
             Pending::BufferConfirm => {
                 if cmd == CMD_CONFIRM {
-                    for (at, word) in core::mem::take(&mut chip.buffer) {
+                    for (at, word) in ::core::mem::take(&mut chip.buffer) {
                         self.program(chip, at, word);
                     }
                 } else {

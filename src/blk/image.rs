@@ -4,9 +4,9 @@
 //! format; this decides what a guest is told when the host says no, and what a
 //! snapshot of a file means.
 
+use ::core::fmt;
 use alloc::boxed::Box;
 use alloc::string::{String, ToString};
-use core::fmt;
 use std::path::{Path, PathBuf};
 
 use fstool::block::{BlockDevice, CreateOpts, FileBackend, Qcow2Backend};

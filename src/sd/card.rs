@@ -88,13 +88,13 @@
 //! No emulator source of any licence was consulted, and none of this came from
 //! an operating system's MMC subsystem.
 
+use ::core::fmt;
 use alloc::boxed::Box;
 use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::sync::Arc;
 use alloc::vec;
 use alloc::vec::Vec;
-use core::fmt;
 
 use crate::core::device::{
     Device, DeviceClass, Export, ExportId, PropertySpec, RealizeCtx, ResetKind,
@@ -1259,7 +1259,7 @@ impl SdCard {
                 let addr = t.addr;
                 let part = t.part;
                 let lock_unlock = t.lock_unlock;
-                let block = core::mem::take(&mut t.buf);
+                let block = ::core::mem::take(&mut t.buf);
                 t.done = t.len;
                 if lock_unlock {
                     self.lock_unlock(&mut state, &block);
@@ -2239,7 +2239,7 @@ impl SdCard {
             w.write_all(&state.ext)?;
             w.write_u8(state.transfer.as_ref().map_or(0, |t| t.part))?;
         }
-        for store in parts.boot.iter().chain(core::iter::once(&parts.rpmb)) {
+        for store in parts.boot.iter().chain(::core::iter::once(&parts.rpmb)) {
             let mut bytes = alloc::vec![0u8; store.len() as usize];
             let _ = store.read_at(0, &mut bytes);
             w.write_bytes(&bytes)?;
@@ -2261,7 +2261,7 @@ impl SdCard {
                 "{part} is not a partition this eMMC has"
             )));
         }
-        for store in parts.boot.iter().chain(core::iter::once(&parts.rpmb)) {
+        for store in parts.boot.iter().chain(::core::iter::once(&parts.rpmb)) {
             let bytes = r.read_bytes()?;
             if bytes.len() as u64 != store.len() {
                 return Err(Error::State(format!(

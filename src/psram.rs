@@ -107,11 +107,11 @@
 //!
 //! No emulator source of any licence was consulted (`ROADMAP.md` §1).
 
+use ::core::fmt;
 use alloc::boxed::Box;
 use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::sync::Arc;
-use core::fmt;
 
 use crate::bus::spi::{
     BitOrder, ChipSelect, Format, Lines, MAX_CHIP_SELECTS, MemoryArray, Mode, SlavePins, SpiSlave,
@@ -714,7 +714,7 @@ impl SpiSlave for Shared {
             self.present(&mut state);
             return;
         }
-        let staged = core::mem::replace(&mut state.staged, Staged::None);
+        let staged = ::core::mem::replace(&mut state.staged, Staged::None);
         self.commit(&mut state, staged);
         state.phase = Phase::Opcode;
         state.stream = Stream::None;

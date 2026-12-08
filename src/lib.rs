@@ -7,6 +7,112 @@
 //! compiled for every member, so its `register` lives here, always compiled,
 //! with one `#[cfg]` arm per component.
 
+#![cfg_attr(not(feature = "std"), no_std)]
+#![cfg_attr(docsrs, feature(doc_cfg))]
+
+extern crate alloc;
+
+// Path-preserving imports (rsemu docs/split/design.md §1.1). The code here
+// moved out of the rsemu monolith and still names `crate::core::…`,
+// `crate::dev::…` and so on; these resolve those paths to the crates that
+// hold them now. Transitional: the paths can be rewritten to the direct form
+// at leisure.
+#[allow(unused_imports)]
+use rsemu_bus as bus;
+#[allow(unused_imports)]
+use rsemu_core as core;
+#[allow(unused_imports)]
+use rsemu_core::host;
+#[allow(unused_imports)]
+use rsemu_core::machine;
+#[allow(unused_imports)]
+pub(crate) mod dev {
+    pub(crate) use crate as storage;
+    #[cfg(feature = "dev-ahci")]
+    pub(crate) use crate::ahci;
+    #[cfg(feature = "dev-ata-disk")]
+    pub(crate) use crate::ata;
+    #[cfg(feature = "dev-blk")]
+    pub(crate) use crate::blk;
+    #[cfg(feature = "dev-dfuse")]
+    pub(crate) use crate::dfuse;
+    #[cfg(feature = "dev-disc")]
+    pub(crate) use crate::disc;
+    #[cfg(any(feature = "dev-flash-cfi", feature = "dev-flash-spinor"))]
+    pub(crate) use crate::flash;
+    #[cfg(feature = "dev-ncr53c710")]
+    pub(crate) use crate::ncr53c710;
+    #[cfg(feature = "dev-ncr5380")]
+    pub(crate) use crate::ncr5380;
+    #[cfg(feature = "dev-nvme")]
+    pub(crate) use crate::nvme;
+    #[cfg(feature = "dev-psram-qspi")]
+    pub(crate) use crate::psram;
+    #[cfg(feature = "dev-scsi")]
+    pub(crate) use crate::scsi;
+    #[cfg(feature = "dev-sd-card")]
+    pub(crate) use crate::sd;
+    #[cfg(feature = "dev-wd33c93")]
+    pub(crate) use crate::wd33c93;
+    pub(crate) use rsemu_core::dev::*;
+    pub(crate) use rsemu_core::dt::fdt;
+}
+
+#[cfg(feature = "dev-ata-disk")]
+#[cfg_attr(docsrs, doc(cfg(feature = "dev-ata-disk")))]
+pub mod ata;
+
+#[cfg(feature = "dev-ahci")]
+#[cfg_attr(docsrs, doc(cfg(feature = "dev-ahci")))]
+pub mod ahci;
+
+#[cfg(feature = "dev-nvme")]
+#[cfg_attr(docsrs, doc(cfg(feature = "dev-nvme")))]
+pub mod nvme;
+
+#[cfg(feature = "dev-scsi")]
+#[cfg_attr(docsrs, doc(cfg(feature = "dev-scsi")))]
+pub mod scsi;
+
+#[cfg(feature = "dev-wd33c93")]
+#[cfg_attr(docsrs, doc(cfg(feature = "dev-wd33c93")))]
+pub mod wd33c93;
+
+#[cfg(feature = "dev-ncr5380")]
+#[cfg_attr(docsrs, doc(cfg(feature = "dev-ncr5380")))]
+pub mod ncr5380;
+
+#[cfg(feature = "dev-ncr53c710")]
+#[cfg_attr(docsrs, doc(cfg(feature = "dev-ncr53c710")))]
+pub mod ncr53c710;
+
+#[cfg(feature = "dev-disc")]
+#[cfg_attr(docsrs, doc(cfg(feature = "dev-disc")))]
+pub mod disc;
+
+#[cfg(feature = "dev-sd-card")]
+#[cfg_attr(docsrs, doc(cfg(feature = "dev-sd-card")))]
+pub mod sd;
+
+#[cfg(any(feature = "dev-flash-cfi", feature = "dev-flash-spinor"))]
+#[cfg_attr(
+    docsrs,
+    doc(cfg(any(feature = "dev-flash-cfi", feature = "dev-flash-spinor")))
+)]
+pub mod flash;
+
+#[cfg(feature = "dev-psram-qspi")]
+#[cfg_attr(docsrs, doc(cfg(feature = "dev-psram-qspi")))]
+pub mod psram;
+
+#[cfg(feature = "dev-blk")]
+#[cfg_attr(docsrs, doc(cfg(feature = "dev-blk")))]
+pub mod blk;
+
+#[cfg(feature = "dev-dfuse")]
+#[cfg_attr(docsrs, doc(cfg(feature = "dev-dfuse")))]
+pub mod dfuse;
+
 /// Register the `dev-storage` components this build has with a
 /// [`Catalog`](crate::machine::Catalog), under the family key `dev-storage`: its
 /// classes, bindings, schemas and snapshot migrations (`docs/split/design.md`

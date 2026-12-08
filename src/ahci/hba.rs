@@ -184,10 +184,10 @@
 //! **No emulator source was consulted and no operating system's AHCI or libata
 //! driver was opened** (`CLAUDE.md`, provenance).
 
+use ::core::fmt;
 use alloc::string::String;
 use alloc::sync::{Arc, Weak};
 use alloc::vec::Vec;
-use core::fmt;
 
 use crate::bus::pci::{Intx, IntxPin};
 use crate::core::error::{BusError, Result};
@@ -1380,7 +1380,7 @@ impl Prdt {
             self.left = u64::from(dw3 & 0x003f_ffff) + 1;
             self.interrupt = dw3 & (1 << 31) != 0;
         }
-        let n = core::cmp::min(self.left, want as u64) as usize;
+        let n = ::core::cmp::min(self.left, want as u64) as usize;
         Some((self.addr, n))
     }
 
@@ -1631,7 +1631,7 @@ impl Hba {
         space: &AddressSpace,
         drive: &Arc<dyn TaskfileDevice>,
         header: &Header,
-    ) -> core::result::Result<(), u32> {
+    ) -> ::core::result::Result<(), u32> {
         if !header.atapi {
             return Err(IS_IFS);
         }
@@ -1649,7 +1649,7 @@ impl Hba {
                 // adapter cannot serve; §6.1.2 again.
                 return Err(IS_IFS);
             }
-            let want = core::cmp::min(bytes as usize, ACMD_LEN - at);
+            let want = ::core::cmp::min(bytes as usize, ACMD_LEN - at);
             let did = drive.taskfile_write(&acmd[at..at + want]) as usize;
             if did == 0 {
                 return Err(IS_IFS);
@@ -1750,7 +1750,7 @@ impl Hba {
             pio |= !dma;
             let mut left = block;
             while left > 0 {
-                let want = core::cmp::min(left as usize, CHUNK);
+                let want = ::core::cmp::min(left as usize, CHUNK);
                 let Some((addr, n)) = prdt.take(self, space, want) else {
                     // §6.1.5: the device has more to move than the PRD table
                     // has room for.
@@ -2000,7 +2000,7 @@ impl Hba {
     ///
     /// # Errors
     ///
-    /// [`crate::Error::State`] if the chunk describes an adapter with a
+    /// [`crate::core::Error::State`] if the chunk describes an adapter with a
     /// different number of ports, and whatever the source refuses.
     pub fn load<'a, S: Source<'a> + ?Sized>(&self, r: &mut S) -> Result<()> {
         let ghc = r.read_u32()?;

@@ -91,11 +91,11 @@
 //! event (`ROADMAP.md` §4.7) — and the host's actual I/O time will still not be
 //! it.
 
+use ::core::fmt;
 use alloc::string::String;
 use alloc::sync::{Arc, Weak};
 use alloc::vec;
 use alloc::vec::Vec;
-use core::fmt;
 
 use crate::bus::pci::{Intx, IntxPin};
 use crate::core::error::{BusError, Result};
@@ -396,7 +396,7 @@ impl Namespace {
     ///
     /// # Errors
     ///
-    /// [`Error::Config`](crate::Error::Config) if the block size is not one
+    /// [`Error::Config`](crate::core::Error::Config) if the block size is not one
     /// this model supports, or if the medium does not hold a whole number of
     /// blocks — an `Identify Namespace` reporting a capacity the medium cannot
     /// serve is a lie a guest finds out about at the last sector.
@@ -457,7 +457,7 @@ impl Namespace {
     ///
     /// # Errors
     ///
-    /// [`Error::State`](crate::Error::State) if the medium could not be read.
+    /// [`Error::State`](crate::core::Error::State) if the medium could not be read.
     pub fn contents(&self) -> Result<Vec<u8>> {
         let mut out = vec![0u8; self.media.capacity() as usize];
         self.media
@@ -483,7 +483,7 @@ impl Namespace {
     ///
     /// # Errors
     ///
-    /// [`Error::State`](crate::Error::State) if the host refused.
+    /// [`Error::State`](crate::core::Error::State) if the host refused.
     pub fn flush(&self) -> Result<()> {
         self.media
             .flush()
@@ -494,7 +494,7 @@ impl Namespace {
     ///
     /// # Errors
     ///
-    /// [`Error::State`](crate::Error::State) if the medium refused them.
+    /// [`Error::State`](crate::core::Error::State) if the medium refused them.
     pub fn restore(&self, bytes: &[u8]) -> Result<()> {
         self.media
             .write_at(0, bytes)
@@ -1555,7 +1555,7 @@ impl Controller {
         prp2: u64,
         len: u64,
         page: u64,
-    ) -> core::result::Result<Vec<(u64, u64)>, u16> {
+    ) -> ::core::result::Result<Vec<(u64, u64)>, u16> {
         let mut out: Vec<(u64, u64)> = Vec::new();
         if len == 0 {
             return Ok(out);
@@ -1566,7 +1566,7 @@ impl Controller {
         if !offset.is_multiple_of(4) {
             return Err(ST_PRP_OFFSET);
         }
-        let first = core::cmp::min(len, page - offset);
+        let first = ::core::cmp::min(len, page - offset);
         out.push((prp1, first));
         let mut remaining = len - first;
         if remaining == 0 {
@@ -1608,7 +1608,7 @@ impl Controller {
                     chained = true;
                     break;
                 }
-                let take = core::cmp::min(remaining, page);
+                let take = ::core::cmp::min(remaining, page);
                 out.push((entry, take));
                 remaining -= take;
                 if remaining == 0 {
@@ -2119,7 +2119,7 @@ impl Controller {
         let zeroes = vec![0u8; ZERO_CHUNK as usize];
         let mut at = 0u64;
         while at < len {
-            let n = core::cmp::min(ZERO_CHUNK, len - at);
+            let n = ::core::cmp::min(ZERO_CHUNK, len - at);
             if self
                 .ns
                 .media
@@ -2203,7 +2203,7 @@ impl Controller {
     ///
     /// # Errors
     ///
-    /// [`Error::State`](crate::Error::State) for a chunk that describes a
+    /// [`Error::State`](crate::core::Error::State) for a chunk that describes a
     /// controller this model could not have been in.
     pub fn load<'a, S: Source<'a> + ?Sized>(&self, r: &mut S) -> Result<()> {
         let mut state = State::new();

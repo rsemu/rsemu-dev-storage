@@ -76,11 +76,11 @@
 //! No emulator source of any licence was consulted, and none of this came
 //! from an operating system's MMC subsystem.
 
+use ::core::fmt;
 use alloc::boxed::Box;
 use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::sync::Arc;
-use core::fmt;
 
 use super::card::{BLOCK, IdentityText, MAX_STANDARD_CAPACITY, MmcParts, SdCard, crc7};
 use crate::core::device::{Device, DeviceClass, PropertySpec, RealizeCtx, ResetKind};

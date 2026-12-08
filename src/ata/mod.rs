@@ -120,7 +120,7 @@ pub use disk::{Address, AtaDisk, Geometry, Identity, Position, Reg};
 /// **There is no command here.** Every method names a register or a signal;
 /// what a device does when the Command register is written is the device's own
 /// business, which is the whole content of the split.
-pub trait AtaDevice: Send + Sync + core::fmt::Debug {
+pub trait AtaDevice: Send + Sync + ::core::fmt::Debug {
     /// Whether the Device register's `DEV` bit currently names this device.
     fn is_selected(&self) -> bool;
 
@@ -180,10 +180,10 @@ pub const DEFAULT_BAY: &str = "ata0";
 /// cable with one connector unused — and because the adapter is usually
 /// constructed before the drive.
 pub mod bays {
+    use ::core::fmt;
     use alloc::string::String;
     use alloc::sync::Arc;
     use alloc::vec::Vec;
-    use core::fmt;
 
     use super::disk::AtaDisk;
     use super::{AtaDevice, TaskfileDevice};
@@ -248,7 +248,7 @@ pub mod bays {
         ///
         /// The drive back, unchanged, if something is already fitted. The
         /// caller has the names and makes the message.
-        pub fn fit(&self, drive: Arc<AtaDisk>) -> core::result::Result<(), Arc<AtaDisk>> {
+        pub fn fit(&self, drive: Arc<AtaDisk>) -> ::core::result::Result<(), Arc<AtaDisk>> {
             self.fit_device(drive)
                 .map_err(|back| back.as_disk().expect("it went in as a disk"))
         }
@@ -261,7 +261,7 @@ pub mod bays {
         pub fn fit_device(
             &self,
             device: Arc<dyn AtaDevice>,
-        ) -> core::result::Result<(), Arc<dyn AtaDevice>> {
+        ) -> ::core::result::Result<(), Arc<dyn AtaDevice>> {
             let mut bay = self.device.lock();
             if bay.is_some() {
                 return Err(device);
@@ -323,7 +323,7 @@ pub mod bays {
     ///
     /// # Errors
     ///
-    /// [`crate::Error::Config`] if another kind of host object is already open
+    /// [`crate::core::Error::Config`] if another kind of host object is already open
     /// under that name, which is a collision between two host modules rather
     /// than anything a machine file can cause.
     pub fn open(hosts: &HostObjects, name: &str) -> Result<Arc<Bay>> {
@@ -369,7 +369,7 @@ pub mod bays {
 ///
 /// # Errors
 ///
-/// [`crate::Error::Config`] if something already claimed one of the names.
+/// [`crate::core::Error::Config`] if something already claimed one of the names.
 pub fn register(registry: &mut crate::core::Registry) -> crate::core::error::Result<()> {
     disk::register(registry)?;
     #[cfg(feature = "dev-ata-atapi")]
@@ -381,7 +381,7 @@ pub fn register(registry: &mut crate::core::Registry) -> crate::core::error::Res
 ///
 /// # Errors
 ///
-/// [`crate::Error::Config`] if a class is already bound.
+/// [`crate::core::Error::Config`] if a class is already bound.
 pub fn bind(bindings: &mut crate::machine::Bindings) -> crate::core::error::Result<()> {
     disk::bind(bindings)?;
     #[cfg(feature = "dev-ata-atapi")]

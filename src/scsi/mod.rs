@@ -81,10 +81,10 @@ pub mod disk;
 
 pub use disk::{DiskDevice, ScsiDisk};
 
+use ::core::fmt;
 use alloc::string::String;
 use alloc::sync::Arc;
 use alloc::vec::Vec;
-use core::fmt;
 
 use crate::core::error::Result;
 use crate::core::hosts::{HostKind, HostObjects};
@@ -279,7 +279,7 @@ pub trait Target: Send + Sync + fmt::Debug {
     ///
     /// # Errors
     ///
-    /// [`crate::Error::State`] if the chunk does not describe this target.
+    /// [`crate::core::Error::State`] if the chunk does not describe this target.
     fn load(&self, r: &mut ChunkReader<'_>) -> Result<()>;
 }
 
@@ -349,7 +349,7 @@ impl Bus {
         &self,
         id: u8,
         target: Arc<dyn Target>,
-    ) -> core::result::Result<(), Arc<dyn Target>> {
+    ) -> ::core::result::Result<(), Arc<dyn Target>> {
         let mut bus = self.targets.lock();
         let Some(place) = bus.get_mut(usize::from(id)) else {
             return Err(target);
@@ -416,7 +416,7 @@ pub mod buses {
     ///
     /// # Errors
     ///
-    /// [`crate::Error::Config`] if another kind of host object already holds
+    /// [`crate::core::Error::Config`] if another kind of host object already holds
     /// that name.
     pub fn open(hosts: &HostObjects, name: &str) -> Result<Arc<Bus>> {
         hosts.open(KIND, name, Bus::new)
@@ -487,7 +487,7 @@ pub fn names(hosts: &HostObjects) -> Vec<String> {
 ///
 /// # Errors
 ///
-/// [`crate::Error::Config`] if something already claimed one of the names.
+/// [`crate::core::Error::Config`] if something already claimed one of the names.
 pub fn register(registry: &mut crate::core::Registry) -> Result<()> {
     disk::register(registry)
 }
@@ -496,7 +496,7 @@ pub fn register(registry: &mut crate::core::Registry) -> Result<()> {
 ///
 /// # Errors
 ///
-/// [`crate::Error::Config`] if a class is already bound.
+/// [`crate::core::Error::Config`] if a class is already bound.
 pub fn bind(bindings: &mut crate::machine::Bindings) -> Result<()> {
     disk::bind(bindings)
 }

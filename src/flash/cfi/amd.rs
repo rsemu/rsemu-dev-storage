@@ -373,7 +373,7 @@ impl Array {
         // DQ15-DQ8 are don't care in a command cycle (Table 12, note 14).
         let cmd = value as u8;
         let at = self.amd_word(offset) & UNLOCK_MASK;
-        match core::mem::replace(&mut chip.pending, Pending::None) {
+        match ::core::mem::replace(&mut chip.pending, Pending::None) {
             Pending::Unlock1 if cmd == CMD_UNLOCK_2 && at == UNLOCK_2 => {
                 chip.pending = Pending::Unlock2;
             }

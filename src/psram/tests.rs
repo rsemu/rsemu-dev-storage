@@ -80,7 +80,7 @@ fn write(part: &Psram, at: u32, data: &[u8]) {
 fn read(part: &Psram, at: u32, len: usize) -> Vec<u8> {
     let mut req = alloc::vec![CMD_READ];
     req.extend(addr(at));
-    req.extend(core::iter::repeat_n(0u8, len));
+    req.extend(::core::iter::repeat_n(0u8, len));
     frame(part, &req)[4..].to_vec()
 }
 

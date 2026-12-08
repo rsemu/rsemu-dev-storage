@@ -51,12 +51,12 @@
 //! namespace use, so `--media hd0=disk.hdf` and `--drive hd0=disk.qcow2` both
 //! work on a SCSI drive with nothing here changing.
 
+use ::core::fmt;
 use alloc::boxed::Box;
 use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::sync::Arc;
 use alloc::vec::Vec;
-use core::fmt;
 
 use super::{Bus, Phase, Target, buses, cdb_len, message, sense, status};
 use crate::core::device::{Device, DeviceClass, PropertySpec, RealizeCtx, ResetKind};
@@ -521,7 +521,7 @@ impl ScsiDisk {
 
     /// Whether `count` blocks from `lba` are on this medium (§9.2.6's
     /// out-of-range condition).
-    fn range(&self, lba: u64, count: u64) -> core::result::Result<(), Sense> {
+    fn range(&self, lba: u64, count: u64) -> ::core::result::Result<(), Sense> {
         if lba.checked_add(count).is_none_or(|end| end > self.blocks) {
             let mut s = Sense::new(sense::ILLEGAL_REQUEST, sense::ASC_LBA_OUT_OF_RANGE);
             s.info = lba as u32;
@@ -1017,7 +1017,7 @@ impl Target for ScsiDisk {
                     .map_err(|e| medium::error_at(0, e))?;
             }
             Snapshot::Reference => {
-                let described = core::str::from_utf8(r.read_bytes()?).map_err(|e| {
+                let described = ::core::str::from_utf8(r.read_bytes()?).map_err(|e| {
                     Error::State(format!("the medium's identity is not UTF-8: {e}"))
                 })?;
                 if described != self.media.describe() {
@@ -1142,7 +1142,7 @@ fn put_ascii(field: &mut [u8], text: &str) {
                     b' '
                 }
             })
-            .chain(core::iter::repeat(b' ')),
+            .chain(::core::iter::repeat(b' ')),
     ) {
         *slot = byte;
     }

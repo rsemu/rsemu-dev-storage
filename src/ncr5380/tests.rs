@@ -19,10 +19,10 @@ use crate::core::space::{AddressSpace, UnassignedPolicy};
 use crate::core::state::{MachineShape, Migrations, StateReader, StateWriter};
 use crate::core::wire::{Wire, WireId, WireIdAllocator, WireSink};
 use crate::dev::scsi::disk::{DiskDevice, ScsiDisk};
+use ::core::sync::atomic::{AtomicU32, Ordering};
 use alloc::string::String;
 use alloc::vec;
 use alloc::vec::Vec;
-use core::sync::atomic::{AtomicU32, Ordering};
 
 /// The drive's SCSI address, and the initiator's.
 const TARGET: u8 = 0;

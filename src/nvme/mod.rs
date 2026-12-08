@@ -87,10 +87,10 @@ mod tests;
 
 pub use ctrl::{Controller, MAX_IO_QUEUES, NVME_RANK, Namespace, Params, REGISTER_LEN};
 
+use ::core::fmt;
 use alloc::boxed::Box;
 use alloc::string::{String, ToString};
 use alloc::sync::Arc;
-use core::fmt;
 
 use crate::bus::pci::{Bar, BarSpaces, Bars, Bdf, ConfigSpace, PciBus, PciFunction, buses, config};
 use crate::core::device::{Device, DeviceClass, PropertySpec, RealizeCtx, ResetKind};
@@ -774,7 +774,7 @@ impl Device for Nvme {
                 // The bytes are still in the image file; what the chunk holds
                 // is *which* image, and the check is that it is still that one.
                 let want = ns.describe();
-                let got = core::str::from_utf8(bytes).unwrap_or("");
+                let got = ::core::str::from_utf8(bytes).unwrap_or("");
                 if got != want {
                     return Err(Error::State(alloc::format!(
                         "this snapshot was taken of `{got}` and this namespace is `{want}`"
