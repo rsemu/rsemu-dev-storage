@@ -1,5 +1,10 @@
 # rsemu-dev-storage
 
+[![CI](https://github.com/rsemu/rsemu-dev-storage/actions/workflows/ci.yml/badge.svg)](https://github.com/rsemu/rsemu-dev-storage/actions/workflows/ci.yml)
+[![crates.io](https://img.shields.io/crates/v/rsemu-dev-storage.svg)](https://crates.io/crates/rsemu-dev-storage)
+[![docs.rs](https://img.shields.io/docsrs/rsemu-dev-storage)](https://docs.rs/rsemu-dev-storage)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 Storage devices for the rsemu emulator: ATA, AHCI, NVMe, SCSI, SD, NOR flash, PSRAM, disk images.
 
 Part of [rsemu](https://github.com/rsemu/rsemu), a multiplatform emulator in
