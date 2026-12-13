@@ -2,7 +2,7 @@
 //!
 //! # What this device is
 //!
-//! The second **bus master** in this tree, after [`nvme`](crate::dev::nvme),
+//! The second **bus master** in this tree, after [`nvme`](https://docs.rs/rsemu-dev-storage/latest/rsemu_dev_storage/nvme/),
 //! and the one that makes a real ATA drive reachable the way a modern machine
 //! reaches one. A driver builds a command list, a received-FIS area and a
 //! scatter/gather table in its own memory, writes one bit into `PxCI`, and the
@@ -12,7 +12,7 @@
 //! # The split, and the seam it needed
 //!
 //! [`hba`] is AHCI and Serial ATA; this file is PCI. That is the same division
-//! [`nvme`](crate::dev::nvme) draws, and it is falsifiable the same way:
+//! [`nvme`](https://docs.rs/rsemu-dev-storage/latest/rsemu_dev_storage/nvme/) draws, and it is falsifiable the same way:
 //! `hba.rs` contains no configuration space offset and no [`Bdf`], and this
 //! file contains no AHCI register offset and no FIS.
 //!
@@ -20,7 +20,7 @@
 //! AHCI port carries an **ATA command**, and the command set already existed —
 //! on the far side of eight 8-bit ports, reachable only by writing them in the
 //! right order. A Serial ATA adapter has no ports to write. So
-//! [`ata::disk::taskfile`](crate::dev::ata::disk::taskfile) came first: the
+//! [`ata::disk::taskfile`](crate::ata::disk::taskfile) came first: the
 //! same command block as a struct, loaded into the same registers, dispatched
 //! by the same `AtaDisk::command`. **There is one command set underneath both
 //! adapters**, and deleting the taskfile module leaves the AT's IDE channel
@@ -42,7 +42,7 @@
 //! device has taken its last block — `PxIS.DHRS` (§11.8, AHCI §5.6.3.1). A DMA
 //! command moves its data and ends with a Register - Device to Host FIS —
 //! `PxIS.DHRS`. Getting that backwards is the kind of thing that works with one
-//! driver and hangs another, which is why [`Phase`](crate::dev::ata::Phase)
+//! driver and hangs another, which is why [`Phase`](crate::ata::Phase)
 //! carries it out of the drive rather than the adapter deriving it from an
 //! opcode.
 //!
@@ -81,17 +81,17 @@ use alloc::string::{String, ToString};
 use alloc::sync::Arc;
 use alloc::vec::Vec;
 
-use crate::bus::pci::{Bar, BarSpaces, Bars, Bdf, ConfigSpace, PciBus, PciFunction, buses, config};
-use crate::core::device::{Device, DeviceClass, PropertySpec, RealizeCtx, ResetKind};
-use crate::core::error::{Error, Result};
-use crate::core::props::{Props, ValueKind};
-use crate::core::space::{AddressSpace, MemAttrs, Perms, Region, RegionRef};
-use crate::core::state::{ChunkReader, ChunkWriter, Sink, Source};
-use crate::core::sync::{LockRank, Mutex};
-use crate::core::wire::WireSource;
-use crate::dev::ata::bays;
-use crate::machine::realize::{BindCtx, Instance};
-use crate::machine::validate::ClassSchema;
+use crate::ata::bays;
+use rsemu_bus::pci::{Bar, BarSpaces, Bars, Bdf, ConfigSpace, PciBus, PciFunction, buses, config};
+use rsemu_core::device::{Device, DeviceClass, PropertySpec, RealizeCtx, ResetKind};
+use rsemu_core::error::{Error, Result};
+use rsemu_core::machine::realize::{BindCtx, Instance};
+use rsemu_core::machine::validate::ClassSchema;
+use rsemu_core::props::{Props, ValueKind};
+use rsemu_core::space::{AddressSpace, MemAttrs, Perms, Region, RegionRef};
+use rsemu_core::state::{ChunkReader, ChunkWriter, Sink, Source};
+use rsemu_core::sync::{LockRank, Mutex};
+use rsemu_core::wire::WireSource;
 
 /// The class name a machine description writes.
 pub const CLASS_NAME: &str = "ahci.hba";
@@ -112,7 +112,7 @@ pub mod pin {
     /// off the card edge instead: a board with an interrupt router collects the
     /// net and leaves this unwired, and a board without one — the `ahci-mini`
     /// case — wires it straight to an interrupt controller. See
-    /// [`Intx`](crate::bus::pci::Intx).
+    /// [`Intx`](rsemu_bus::pci::Intx).
     pub const IRQ: &str = "irq";
 }
 
@@ -318,13 +318,13 @@ impl Ahci {
     ///
     /// Allocation and validation only: the fabric handle and the drive bays are
     /// acquired here because acquiring a host object *is* allocation
-    /// ([`core::hosts`](crate::core::hosts)), and nothing is announced onto the
+    /// ([`core::hosts`](rsemu_core::hosts)), and nothing is announced onto the
     /// bus until [`realize`](Device::realize).
     ///
     /// # Where the drives come from
     ///
     /// The same rendezvous the AT's IDE channel uses: a named
-    /// [`Bay`](crate::dev::ata::bays::Bay) per port. Port *n* looks in
+    /// [`Bay`](crate::ata::bays::Bay) per port. Port *n* looks in
     /// `<bays><n>` — `sata0`, `sata1`, … by default — and an `ata.disk` object
     /// in the same machine names the same bay. An empty bay is an empty bay:
     /// `PxSSTS` reports no device and a driver skips the port, which is what an
@@ -338,11 +338,11 @@ impl Ahci {
     pub fn new(props: &Props) -> Result<Ahci> {
         let mut r = props.reader();
         let bus_name = r.or_str("bus", "pci0")?.to_string();
-        let device_no = r.or_range("device", 5u64, 0..=u64::from(crate::bus::pci::MAX_DEVICE))?;
+        let device_no = r.or_range("device", 5u64, 0..=u64::from(rsemu_bus::pci::MAX_DEVICE))?;
         let function_no = r.or_range(
             "function",
             0u64,
-            0..=u64::from(crate::bus::pci::MAX_FUNCTION),
+            0..=u64::from(rsemu_bus::pci::MAX_FUNCTION),
         )?;
         let vendor = r.or_range("vendor-id", 0x1234u64, 0..=0xffff)?;
         let device = r.or_range("device-id", 0x2922u64, 0..=0xffff)?;
@@ -382,7 +382,7 @@ impl Ahci {
         let region: RegionRef = Arc::new(Region::io(
             "ahci.abar",
             REGISTER_LEN,
-            Arc::clone(&hba) as Arc<dyn crate::core::space::MemOps>,
+            Arc::clone(&hba) as Arc<dyn rsemu_core::space::MemOps>,
         ));
         // AHCI §2.1.11: `ABAR` is a 32-bit, non-prefetchable memory window, and
         // it lives at base address register five. Not 64-bit: the specification
@@ -441,7 +441,7 @@ impl Ahci {
     pub fn attach_space(
         &self,
         space: &Arc<AddressSpace>,
-        requester: crate::core::space::RequesterId,
+        requester: rsemu_core::space::RequesterId,
     ) -> Result<()> {
         self.hba.attach_space(space, requester);
         self.regs
@@ -606,7 +606,7 @@ impl Instance for Ahci {
 /// # Errors
 ///
 /// [`Error::Config`] if the name is claimed.
-pub fn register(registry: &mut crate::core::Registry) -> Result<()> {
+pub fn register(registry: &mut rsemu_core::Registry) -> Result<()> {
     registry.add(&CLASS)
 }
 
@@ -615,23 +615,23 @@ pub fn register(registry: &mut crate::core::Registry) -> Result<()> {
 /// # Errors
 ///
 /// [`Error::Config`] if the class is bound twice.
-pub fn bind(bindings: &mut crate::machine::Bindings) -> Result<()> {
+pub fn bind(bindings: &mut rsemu_core::machine::Bindings) -> Result<()> {
     bindings.bind(CLASS_NAME, |props| Ok(Arc::new(Ahci::new(props)?)))
 }
 
 /// What the validator should know about `ahci.hba`.
 #[must_use]
 pub fn schema() -> ClassSchema {
-    use crate::machine::validate::{PortDir, PropSchema};
+    use rsemu_core::machine::validate::{PortDir, PropSchema};
     ClassSchema::new(CLASS_NAME)
         .prop(PropSchema::new("bus", ValueKind::Str))
         .prop(
             PropSchema::new("device", ValueKind::Uint)
-                .range(0, u64::from(crate::bus::pci::MAX_DEVICE)),
+                .range(0, u64::from(rsemu_bus::pci::MAX_DEVICE)),
         )
         .prop(
             PropSchema::new("function", ValueKind::Uint)
-                .range(0, u64::from(crate::bus::pci::MAX_FUNCTION)),
+                .range(0, u64::from(rsemu_bus::pci::MAX_FUNCTION)),
         )
         .prop(PropSchema::new("vendor-id", ValueKind::Uint).range(0, 0xffff))
         .prop(PropSchema::new("device-id", ValueKind::Uint).range(0, 0xffff))

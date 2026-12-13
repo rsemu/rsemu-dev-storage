@@ -12,7 +12,7 @@
 //!
 //! A card and its controller are separate objects in a machine description, and
 //! there is no `core::bus` yet, so they meet through [`slots`] — a named card
-//! slot in the build's [`HostObjects`](crate::core::hosts::HostObjects), the
+//! slot in the build's [`HostObjects`](rsemu_core::hosts::HostObjects), the
 //! same rendezvous pattern `bus::spi::buses` and `host::chardev::ports` use.
 //! Both ends name the same slot (`slot = "sd0"`), and whichever is constructed
 //! first creates it. A slot with no card in it is a slot with no card in it: a
@@ -48,10 +48,10 @@ pub mod slots {
     use alloc::vec::Vec;
 
     use super::card::SdCard;
-    use crate::core::error::Result;
-    use crate::core::hosts::{HostKind, HostObjects};
-    use crate::core::props::Props;
-    use crate::core::sync::{LockRank, Mutex};
+    use rsemu_core::error::Result;
+    use rsemu_core::hosts::{HostKind, HostObjects};
+    use rsemu_core::props::Props;
+    use rsemu_core::sync::{LockRank, Mutex};
 
     /// The kind a card slot is filed under in a build's [`HostObjects`].
     pub const KIND: HostKind = HostKind::rendezvous("sd-slot");
@@ -149,7 +149,7 @@ pub mod slots {
     ///
     /// # Errors
     ///
-    /// [`crate::core::Error::Config`] if another kind of host object is already open
+    /// [`rsemu_core::Error::Config`] if another kind of host object is already open
     /// under that name, which is a collision between two host modules rather
     /// than anything a machine file can cause.
     pub fn open(hosts: &HostObjects, name: &str) -> Result<Arc<Slot>> {
@@ -195,8 +195,8 @@ pub mod slots {
 ///
 /// # Errors
 ///
-/// [`crate::core::Error::Config`] if something already claimed one of the names.
-pub fn register(registry: &mut crate::core::Registry) -> crate::core::error::Result<()> {
+/// [`rsemu_core::Error::Config`] if something already claimed one of the names.
+pub fn register(registry: &mut rsemu_core::Registry) -> rsemu_core::error::Result<()> {
     card::register(registry)?;
     #[cfg(feature = "dev-emmc")]
     emmc::register(registry)?;
@@ -207,8 +207,8 @@ pub fn register(registry: &mut crate::core::Registry) -> crate::core::error::Res
 ///
 /// # Errors
 ///
-/// [`crate::core::Error::Config`] if a class is already bound.
-pub fn bind(bindings: &mut crate::machine::Bindings) -> crate::core::error::Result<()> {
+/// [`rsemu_core::Error::Config`] if a class is already bound.
+pub fn bind(bindings: &mut rsemu_core::machine::Bindings) -> rsemu_core::error::Result<()> {
     card::bind(bindings)?;
     #[cfg(feature = "dev-emmc")]
     emmc::bind(bindings)?;
@@ -217,7 +217,7 @@ pub fn bind(bindings: &mut crate::machine::Bindings) -> crate::core::error::Resu
 
 /// What the validator should know about the `sd` classes.
 #[must_use]
-pub fn schemas() -> alloc::vec::Vec<crate::machine::validate::ClassSchema> {
+pub fn schemas() -> alloc::vec::Vec<rsemu_core::machine::validate::ClassSchema> {
     alloc::vec![
         card::schema(),
         #[cfg(feature = "dev-emmc")]

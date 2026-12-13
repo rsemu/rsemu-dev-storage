@@ -44,15 +44,15 @@
 //! There is no packet interface in this file, and there is not going to be one:
 //! `IDENTIFY PACKET DEVICE` is aborted, which is the specified behaviour of a
 //! device that is not a packet device (ATA/ATAPI-6 §8.16) and is how a driver
-//! distinguishes the two. The packet device is [`super::atapi`], it is a
+//! distinguishes the two. The packet device is [`super::atapi`](https://docs.rs/rsemu-dev-storage/latest/rsemu_dev_storage/ata/atapi/), it is a
 //! separate object that shares this one's *cable* through
 //! [`AtaDevice`](super::AtaDevice), and it shares no command dispatch with it
 //! at all — a `PACKET` command is not a flag on `READ SECTOR(S)`.
 //!
 //! # Time
 //!
-//! **Deliberately zero**, the same choice [`crate::dev::pc::fdc`] and
-//! [`crate::dev::flash::cfi`] make, and the reasoning has to be spelled out
+//! **Deliberately zero**, the same choice [`rsemu_dev_pc::fdc`](https://github.com/rsemu/rsemu-dev-pc/blob/master/src/fdc.rs) and
+//! [`crate::flash::cfi`](https://docs.rs/rsemu-dev-storage/latest/rsemu_dev_storage/flash/cfi/) make, and the reasoning has to be spelled out
 //! because this is the device where it is most likely to matter.
 //!
 //! A command completes inside the `write_reg` that delivers its opcode. `BSY`
@@ -100,13 +100,13 @@
 //! A [`Medium`], and there are two.
 //!
 //! The default is a [`RamStore`] filled from a media slot, not an
-//! `fstool::BlockDevice`. The same argument [`crate::dev::sd::card`] and
+//! `fstool::BlockDevice`. The same argument [`crate::sd::card`](https://docs.rs/rsemu-dev-storage/latest/rsemu_dev_storage/sd/card/) and
 //! `dev-flash-cfi` make: the contents are a flat image, byte addressed, and
 //! reaching for a disk-image crate would drag `std` into a `no_std` device. So
 //! `rsemu run pc-at --hd0 disk.img` works on every target the crate builds for,
 //! at the cost of the whole capacity in host memory.
 //!
-//! The other is [`crate::dev::blk`], under the documented `std` exception: a
+//! The other is [`crate::blk`](https://docs.rs/rsemu-dev-storage/latest/rsemu_dev_storage/blk/), under the documented `std` exception: a
 //! host file through `fstool::BlockDevice`, which is what makes a sparse
 //! sixteen-gigabyte drive and a structured image format (qcow2) possible.
 //! It arrives through [`medium::MediumSlot`] — the run installs it under the
@@ -139,15 +139,15 @@ use alloc::string::{String, ToString};
 use alloc::sync::Arc;
 use alloc::vec::Vec;
 
-use crate::core::device::{Device, DeviceClass, PropertySpec, RealizeCtx, ResetKind};
-use crate::core::error::{BusError, Error, Result};
-use crate::core::props::{Props, ValueKind};
-use crate::core::space::RamStore;
-use crate::core::state::{ChunkReader, ChunkWriter, Sink, Source};
-use crate::core::sync::{LockRank, Mutex};
-use crate::dev::medium::{self, Medium, Snapshot};
-use crate::machine::realize::Instance;
-use crate::machine::validate::{ClassSchema, PropSchema};
+use rsemu_core::dev::medium::{self, Medium, Snapshot};
+use rsemu_core::device::{Device, DeviceClass, PropertySpec, RealizeCtx, ResetKind};
+use rsemu_core::error::{BusError, Error, Result};
+use rsemu_core::machine::realize::Instance;
+use rsemu_core::machine::validate::{ClassSchema, PropSchema};
+use rsemu_core::props::{Props, ValueKind};
+use rsemu_core::space::RamStore;
+use rsemu_core::state::{ChunkReader, ChunkWriter, Sink, Source};
+use rsemu_core::sync::{LockRank, Mutex};
 
 pub mod taskfile;
 
@@ -862,8 +862,8 @@ impl AtaDisk {
         let mut r = props.reader();
         let size = r.or_size("size", 0)?;
         let media = r.optional_media("image")?;
-        let slot = media.map(crate::core::props::Media::name);
-        let image = media.map(crate::core::props::Media::to_bytes);
+        let slot = media.map(rsemu_core::props::Media::name);
+        let image = media.map(rsemu_core::props::Media::to_bytes);
         let read_only = r.or("readonly", false)?;
         let lba48 = r.or("lba48", true)?;
         let dma = r.or("dma", false)?;
@@ -989,7 +989,7 @@ impl AtaDisk {
     /// Build a drive on a medium the caller already has.
     ///
     /// The seam `dev/blk` comes in through: hand it an
-    /// [`Image`](crate::dev::blk::Image) and the drive is a host file rather
+    /// [`Image`](https://docs.rs/rsemu-dev-storage/latest/rsemu_dev_storage/blk/struct.Image.html) and the drive is a host file rather
     /// than a host allocation, with nothing else about it changed.
     ///
     /// # Errors
@@ -2454,7 +2454,7 @@ impl DiskDevice {
     pub fn new(props: &Props) -> Result<DiskDevice> {
         let bay = props
             .get("bay")
-            .and_then(crate::core::props::Value::as_str)
+            .and_then(rsemu_core::props::Value::as_str)
             .unwrap_or(super::DEFAULT_BAY)
             .to_string();
         let Some(disk) = AtaDisk::new(props)? else {
@@ -2552,7 +2552,7 @@ impl Instance for DiskDevice {}
 /// # Errors
 ///
 /// [`Error::Config`] if something already claimed the name.
-pub fn register(registry: &mut crate::core::Registry) -> Result<()> {
+pub fn register(registry: &mut rsemu_core::Registry) -> Result<()> {
     registry.add(&CLASS)
 }
 
@@ -2561,7 +2561,7 @@ pub fn register(registry: &mut crate::core::Registry) -> Result<()> {
 /// # Errors
 ///
 /// [`Error::Config`] if the class is already bound.
-pub fn bind(bindings: &mut crate::machine::Bindings) -> Result<()> {
+pub fn bind(bindings: &mut rsemu_core::machine::Bindings) -> Result<()> {
     bindings.bind(CLASS_NAME, |props| Ok(Arc::new(DiskDevice::new(props)?)))
 }
 
@@ -2587,7 +2587,7 @@ pub fn schema() -> ClassSchema {
 
 /// Turn a [`Medium`] error into the ATA Error-register bit that describes it.
 ///
-/// [`dev::medium`](crate::dev::medium)'s error table, in code, and on this side
+/// [`dev::medium`](rsemu_core::dev::medium)'s error table, in code, and on this side
 /// of the seam because the ATA Error register is this module's: `dev::medium`
 /// says what went wrong and each device says what its guest is told. Written
 /// down once, so the mapping cannot drift between the two read paths and the

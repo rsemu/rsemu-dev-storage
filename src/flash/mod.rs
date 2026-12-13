@@ -22,7 +22,7 @@
 //! here would drag `std` into a `no_std` device to gain nothing (`CLAUDE.md`,
 //! "`no_std`").
 //!
-//! [`cfi`] also takes a [`Medium`](crate::dev::medium::Medium) bound to that
+//! [`cfi`] also takes a [`Medium`](rsemu_core::dev::medium::Medium) bound to that
 //! same slot name, because **a part a guest writes is a storage device**. That
 //! is what makes a UEFI variable survive a reboot rather than a run:
 //! `--drive flash1=OVMF_VARS.fd` puts the bank's bytes in a host file, and
@@ -30,7 +30,7 @@
 //! `dev::medium`, so a snapshot obeys the same [`Snapshot`] policy every drive
 //! in the tree does.
 //!
-//! [`Snapshot`]: crate::dev::medium::Snapshot
+//! [`Snapshot`]: rsemu_core::dev::medium::Snapshot
 
 #[cfg(feature = "dev-flash-cfi")]
 #[cfg_attr(docsrs, doc(cfg(feature = "dev-flash-cfi")))]
@@ -48,8 +48,8 @@ pub use spinor::SpiNor;
 ///
 /// # Errors
 ///
-/// [`Error::Config`](crate::core::Error::Config) if a name is already claimed.
-pub fn register(registry: &mut crate::core::Registry) -> crate::core::Result<()> {
+/// [`Error::Config`](rsemu_core::Error::Config) if a name is already claimed.
+pub fn register(registry: &mut rsemu_core::Registry) -> rsemu_core::Result<()> {
     // At least one of the two is on, or this module would not be compiled.
     #[cfg(feature = "dev-flash-cfi")]
     cfi::register(registry)?;
@@ -63,7 +63,7 @@ pub fn register(registry: &mut crate::core::Registry) -> crate::core::Result<()>
 /// # Errors
 ///
 /// As [`register`].
-pub fn bind(bindings: &mut crate::machine::Bindings) -> crate::core::Result<()> {
+pub fn bind(bindings: &mut rsemu_core::machine::Bindings) -> rsemu_core::Result<()> {
     #[cfg(feature = "dev-flash-cfi")]
     cfi::bind(bindings)?;
     #[cfg(feature = "dev-flash-spinor")]
@@ -73,7 +73,7 @@ pub fn bind(bindings: &mut crate::machine::Bindings) -> crate::core::Result<()> 
 
 /// Every flash class's validator schema.
 #[must_use]
-pub fn schemas() -> alloc::vec::Vec<crate::machine::validate::ClassSchema> {
+pub fn schemas() -> alloc::vec::Vec<rsemu_core::machine::validate::ClassSchema> {
     let mut out = alloc::vec::Vec::new();
     #[cfg(feature = "dev-flash-cfi")]
     {

@@ -83,14 +83,14 @@ use alloc::string::{String, ToString};
 use alloc::sync::Arc;
 
 use super::card::{BLOCK, IdentityText, MAX_STANDARD_CAPACITY, MmcParts, SdCard, crc7};
-use crate::core::device::{Device, DeviceClass, PropertySpec, RealizeCtx, ResetKind};
-use crate::core::error::{Error, Result};
-use crate::core::props::{Props, ValueKind};
-use crate::core::space::RamStore;
-use crate::core::state::{ChunkReader, ChunkWriter};
-use crate::dev::medium;
-use crate::machine::realize::Instance;
-use crate::machine::validate::{ClassSchema, PropSchema};
+use rsemu_core::dev::medium;
+use rsemu_core::device::{Device, DeviceClass, PropertySpec, RealizeCtx, ResetKind};
+use rsemu_core::error::{Error, Result};
+use rsemu_core::machine::realize::Instance;
+use rsemu_core::machine::validate::{ClassSchema, PropSchema};
+use rsemu_core::props::{Props, ValueKind};
+use rsemu_core::space::RamStore;
+use rsemu_core::state::{ChunkReader, ChunkWriter};
 
 use super::card::Identity;
 
@@ -272,7 +272,7 @@ impl EmmcDevice {
         let slot = r.or_str("slot", super::DEFAULT_SLOT)?.to_string();
         let image = r
             .optional_media("image")?
-            .map(crate::core::props::Media::to_bytes);
+            .map(rsemu_core::props::Media::to_bytes);
         r.finish()?;
 
         let text = IdentityText {
@@ -457,7 +457,7 @@ impl Instance for EmmcDevice {}
 /// # Errors
 ///
 /// [`Error::Config`] if something already claimed the name.
-pub fn register(registry: &mut crate::core::Registry) -> Result<()> {
+pub fn register(registry: &mut rsemu_core::Registry) -> Result<()> {
     registry.add(&CLASS)
 }
 
@@ -466,7 +466,7 @@ pub fn register(registry: &mut crate::core::Registry) -> Result<()> {
 /// # Errors
 ///
 /// [`Error::Config`] if the class is already bound.
-pub fn bind(bindings: &mut crate::machine::Bindings) -> Result<()> {
+pub fn bind(bindings: &mut rsemu_core::machine::Bindings) -> Result<()> {
     bindings.bind(CLASS_NAME, |props| Ok(Arc::new(EmmcDevice::new(props)?)))
 }
 

@@ -11,13 +11,13 @@ use super::*;
 
 use alloc::vec;
 
-use crate::core::space::{AddressSpace, MemOps, RamStore, Region, RequesterId, UnassignedPolicy};
-use crate::core::state::{ChunkReader, MachineShape, Migrations, StateReader, StateWriter};
-use crate::core::value::Width;
-use crate::core::wire::{Wire, WireIdAllocator};
-use crate::dev::ata::disk::default_geometry;
-use crate::dev::ata::{AtaDisk, Identity, Position};
-use crate::dev::medium::Medium;
+use crate::ata::disk::default_geometry;
+use crate::ata::{AtaDisk, Identity, Position};
+use rsemu_core::dev::medium::Medium;
+use rsemu_core::space::{AddressSpace, MemOps, RamStore, Region, RequesterId, UnassignedPolicy};
+use rsemu_core::state::{ChunkReader, MachineShape, Migrations, StateReader, StateWriter};
+use rsemu_core::value::Width;
+use rsemu_core::wire::{Wire, WireIdAllocator};
 
 /// Where guest RAM starts. Not zero, so a null pointer in a command header is a
 /// bus fault the adapter has to survive rather than a plausible read.
@@ -682,7 +682,7 @@ fn the_register_file_round_trips_through_a_snapshot() {
 
 #[test]
 fn a_snapshot_cannot_restore_a_command_list_base_the_register_could_not_hold() {
-    use crate::core::state::Sink;
+    use rsemu_core::state::Sink;
     // `PxCLB` is 1 KiB aligned and `PxFB` 256-byte aligned whatever software
     // writes (§3.3.1, §3.3.3), and the engine adds slot and FIS offsets to
     // them on that understanding. A chunk is not software and gets no more
@@ -896,5 +896,5 @@ fn the_interrupt_pin_register_names_the_pin_the_adapter_drives() {
     let rig = rig();
     let config = Function::fresh_config(0x8086, 0x2922, 0);
     assert_eq!(config.byte(config::INTERRUPT_PIN), rig.hba.intx().pin().0);
-    assert_eq!(rig.hba.intx().pin(), crate::bus::pci::IntxPin::A);
+    assert_eq!(rig.hba.intx().pin(), rsemu_bus::pci::IntxPin::A);
 }

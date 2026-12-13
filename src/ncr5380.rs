@@ -2,7 +2,7 @@
 //! signal.
 //!
 //! The third initiator in `dev/scsi`'s split, beside
-//! [`wd33c93`](crate::dev::wd33c93) and [`ncr53c710`](crate::dev::ncr53c710),
+//! [`wd33c93`](crate::wd33c93) and [`ncr53c710`](crate::ncr53c710),
 //! and by far the simplest of them: it is a **transceiver with a register
 //! file**, not a sequencer. There is no command register, no phase sequence
 //! walked by the chip, no transfer counter. The host drives `SEL`, `ATN`,
@@ -16,7 +16,7 @@
 //! > of the SCSI protocol in software." — §6.0
 //!
 //! So this file contains **no SCSI command opcode** — no `INQUIRY`, no
-//! `READ(10)`, no sense key — for the reason [`crate::dev::scsi`] gives: what
+//! `READ(10)`, no sense key — for the reason [`crate::scsi`] gives: what
 //! a target does with a command descriptor block is the target's business.
 //! The grep that falsifies the split is there.
 //!
@@ -89,14 +89,14 @@
 //!   the Macintosh Family Hardware*, Figure 11-4), which is the same
 //!   statement made in hardware.
 //! * **Reselection**, because the targets in this tree never disconnect —
-//!   [`crate::dev::scsi`] says so and says why.
+//!   [`crate::scsi`] says so and says why.
 //!
 //! # Sources
 //!
 //! *NCR 5380 SCSI Interface Chip Design Manual*, NCR Microelectronics, May
 //! 1985 — §6 the eight registers bit by bit, §7 the on-chip hardware support,
 //! §8 the six interrupt conditions, §9 the three resets, §10 the four transfer
-//! modes. X3.131 for what the phases mean; see [`crate::dev::scsi`]. Every
+//! modes. X3.131 for what the phases mean; see [`crate::scsi`]. Every
 //! non-obvious bit below carries the sentence it came from.
 //!
 //! **No emulator source of any licence was consulted, and no operating
@@ -112,17 +112,17 @@ use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::sync::Arc;
 
-use crate::core::device::{Device, DeviceClass, PropertySpec, RealizeCtx, ResetKind};
-use crate::core::error::{BusError, Error, Result};
-use crate::core::props::{Props, ValueKind};
-use crate::core::space::{AccessConstraints, MemAttrs, MemOps, MemResult, Region, RegionRef};
-use crate::core::state::{ChunkReader, ChunkWriter, Sink, Source};
-use crate::core::sync::{LockRank, Mutex};
-use crate::core::value::{Endian, Width};
-use crate::core::wire::{Level, WireSource};
-use crate::dev::scsi::{self, Bus, Phase, buses};
-use crate::machine::realize::Instance;
-use crate::machine::validate::{ClassSchema, PortDir, PropSchema};
+use crate::scsi::{self, Bus, Phase, buses};
+use rsemu_core::device::{Device, DeviceClass, PropertySpec, RealizeCtx, ResetKind};
+use rsemu_core::error::{BusError, Error, Result};
+use rsemu_core::machine::realize::Instance;
+use rsemu_core::machine::validate::{ClassSchema, PortDir, PropSchema};
+use rsemu_core::props::{Props, ValueKind};
+use rsemu_core::space::{AccessConstraints, MemAttrs, MemOps, MemResult, Region, RegionRef};
+use rsemu_core::state::{ChunkReader, ChunkWriter, Sink, Source};
+use rsemu_core::sync::{LockRank, Mutex};
+use rsemu_core::value::{Endian, Width};
+use rsemu_core::wire::{Level, WireSource};
 
 /// The class name a machine file writes.
 pub const CLASS_NAME: &str = "ncr.5380";
@@ -257,7 +257,7 @@ pub const BSR_ACK: u8 = 0x01;
 /// Where the chip's lock sits in the ranked order.
 ///
 /// Below [`scsi::BUS_RANK`], for the reason
-/// [`wd33c93::CHIP_RANK`](crate::dev::wd33c93::CHIP_RANK) gives: a register
+/// [`wd33c93::CHIP_RANK`](crate::wd33c93::CHIP_RANK) gives: a register
 /// write may hold this while it looks a target up, and the target's own lock is
 /// above both, so the ladder ascends the whole way. A distinct number from the
 /// WD33C93A's and the 53C710's because a board that someday holds two of them
@@ -1400,7 +1400,7 @@ fn phase_from(code: u8) -> Result<Option<Phase>> {
 /// # Errors
 ///
 /// [`Error::Config`] if something already claimed the name.
-pub fn register(registry: &mut crate::core::Registry) -> Result<()> {
+pub fn register(registry: &mut rsemu_core::Registry) -> Result<()> {
     registry.add(&CLASS)
 }
 
@@ -1409,7 +1409,7 @@ pub fn register(registry: &mut crate::core::Registry) -> Result<()> {
 /// # Errors
 ///
 /// [`Error::Config`] if the class is already bound.
-pub fn bind(bindings: &mut crate::machine::Bindings) -> Result<()> {
+pub fn bind(bindings: &mut rsemu_core::machine::Bindings) -> Result<()> {
     bindings.bind(CLASS_NAME, |props| Ok(Arc::new(Ncr5380::new(props)?)))
 }
 

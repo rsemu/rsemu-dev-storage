@@ -7,22 +7,22 @@
 //! selects sixteen bytes apart, reads at even addresses and writes at odd ones
 //! — so the decode is under test as well.
 //!
-//! The command set is [`crate::dev::scsi::disk`]'s and its own suite is
+//! The command set is [`crate::scsi::disk`]'s and its own suite is
 //! `src/dev/scsi/tests.rs`. What is asserted here is the *phase sequence*: that
 //! a driver writing 5380 registers gets an `INQUIRY` answered, and that the
 //! chip's status bits say what the data sheet says they say.
 
 use super::*;
-use crate::core::device::Device;
-use crate::core::props::{Media, Props, Value};
-use crate::core::space::{AddressSpace, UnassignedPolicy};
-use crate::core::state::{MachineShape, Migrations, StateReader, StateWriter};
-use crate::core::wire::{Wire, WireId, WireIdAllocator, WireSink};
-use crate::dev::scsi::disk::{DiskDevice, ScsiDisk};
+use crate::scsi::disk::{DiskDevice, ScsiDisk};
 use ::core::sync::atomic::{AtomicU32, Ordering};
 use alloc::string::String;
 use alloc::vec;
 use alloc::vec::Vec;
+use rsemu_core::device::Device;
+use rsemu_core::props::{Media, Props, Value};
+use rsemu_core::space::{AddressSpace, UnassignedPolicy};
+use rsemu_core::state::{MachineShape, Migrations, StateReader, StateWriter};
+use rsemu_core::wire::{Wire, WireId, WireIdAllocator, WireSink};
 
 /// The drive's SCSI address, and the initiator's.
 const TARGET: u8 = 0;
@@ -126,7 +126,7 @@ fn rig_with(stride: u64) -> Rig {
     for (n, block) in image.chunks_mut(BLOCK).enumerate() {
         block.fill(n as u8);
     }
-    let hosts = Arc::new(crate::core::hosts::HostObjects::new());
+    let hosts = Arc::new(rsemu_core::hosts::HostObjects::new());
     let disk = DiskDevice::new(
         &Props::new()
             .with("image", Value::Media(Media::new("hd0", image)))
@@ -268,7 +268,7 @@ fn command(rig: &Rig, cdb: &[u8]) -> (Vec<u8>, u8, u8, Vec<u8>) {
     select(rig);
     note(rig, &mut phases);
     // The `IDENTIFY` message (X3.131 §6.6.7), which is what `ATN` asked for.
-    transfer(rig, Some(crate::dev::scsi::message::IDENTIFY));
+    transfer(rig, Some(crate::scsi::message::IDENTIFY));
     // `ATN` goes away with the last message byte.
     rig.wr(INITIATOR_COMMAND, 0);
     note(rig, &mut phases);
@@ -390,7 +390,7 @@ fn the_roms_three_writes_reset_the_bus() {
     );
     assert_eq!(rig.chip.connected(), None, "and the connection is gone");
     assert_eq!(
-        crate::dev::scsi::Target::phase(rig.drive.as_ref()),
+        crate::scsi::Target::phase(rig.drive.as_ref()),
         Phase::BusFree,
         "the target saw RST and let go (X3.131 §5.2.2)"
     );
@@ -411,13 +411,13 @@ fn the_roms_three_writes_reset_the_bus() {
     // sense key 6 with additional sense code 29, "power on, reset, or bus
     // device reset occurred".
     let (sense, status, _, _) = command(&rig, &[0x03, 0, 0, 0, 18, 0]);
-    assert_eq!(status, crate::dev::scsi::status::GOOD);
+    assert_eq!(status, crate::scsi::status::GOOD);
     assert_eq!(
         sense[2] & 0x0f,
-        crate::dev::scsi::sense::UNIT_ATTENTION,
+        crate::scsi::sense::UNIT_ATTENTION,
         "the target was told about the reset"
     );
-    assert_eq!(sense[12], crate::dev::scsi::sense::ASC_RESET);
+    assert_eq!(sense[12], crate::scsi::sense::ASC_RESET);
 }
 
 // ---------------------------------------------------------------------------
@@ -432,8 +432,8 @@ fn a_programmed_io_inquiry_walks_the_phases() {
     let _ = command(&rig, &[0x03, 0, 0, 0, 18, 0]);
 
     let (data, status, message, phases) = command(&rig, &[0x12, 0, 0, 0, 36, 0]);
-    assert_eq!(status, crate::dev::scsi::status::GOOD);
-    assert_eq!(message, crate::dev::scsi::message::COMMAND_COMPLETE);
+    assert_eq!(status, crate::scsi::status::GOOD);
+    assert_eq!(message, crate::scsi::message::COMMAND_COMPLETE);
     assert_eq!(data.len(), 36, "36 bytes of standard INQUIRY data");
     assert_eq!(data[0], 0x00, "peripheral device type: direct access");
     assert_eq!(&data[8..13], b"RSEMU", "the vendor field");
@@ -456,11 +456,11 @@ fn test_unit_ready_and_read_capacity_answer() {
     let rig = rig();
     let _ = command(&rig, &[0x03, 0, 0, 0, 18, 0]);
     let (data, status, _, _) = command(&rig, &[0x00, 0, 0, 0, 0, 0]);
-    assert_eq!(status, crate::dev::scsi::status::GOOD);
+    assert_eq!(status, crate::scsi::status::GOOD);
     assert!(data.is_empty(), "TEST UNIT READY has no data phase");
 
     let (data, status, _, _) = command(&rig, &[0x25, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
-    assert_eq!(status, crate::dev::scsi::status::GOOD);
+    assert_eq!(status, crate::scsi::status::GOOD);
     assert_eq!(data.len(), 8, "READ CAPACITY returns eight bytes");
     let last = u32::from_be_bytes([data[0], data[1], data[2], data[3]]);
     let size = u32::from_be_bytes([data[4], data[5], data[6], data[7]]);
@@ -473,7 +473,7 @@ fn a_read_6_moves_a_block_through_the_data_register() {
     let rig = rig();
     let _ = command(&rig, &[0x03, 0, 0, 0, 18, 0]);
     let (data, status, _, _) = command(&rig, &[0x08, 0, 0, 7, 1, 0]);
-    assert_eq!(status, crate::dev::scsi::status::GOOD);
+    assert_eq!(status, crate::scsi::status::GOOD);
     assert_eq!(data.len(), BLOCK);
     assert!(data.iter().all(|&b| b == 7), "block 7 is full of sevens");
 }
@@ -492,7 +492,7 @@ fn pseudo_dma_moves_a_block_a_byte_at_a_time() {
     let _ = command(&rig, &[0x03, 0, 0, 0, 18, 0]);
 
     select(&rig);
-    transfer(&rig, Some(crate::dev::scsi::message::IDENTIFY));
+    transfer(&rig, Some(crate::scsi::message::IDENTIFY));
     rig.wr(INITIATOR_COMMAND, 0);
     for byte in [0x28u8, 0, 0, 0, 0, 3, 0, 0, 2, 0] {
         transfer(&rig, Some(byte));
@@ -536,11 +536,8 @@ fn pseudo_dma_moves_a_block_a_byte_at_a_time() {
     rig.rd(RESET_PARITY_IRQ);
     assert!(!rig.irq.high());
     assert_eq!(rig.phase(), Phase::Status.mci());
-    assert_eq!(transfer(&rig, None), crate::dev::scsi::status::GOOD);
-    assert_eq!(
-        transfer(&rig, None),
-        crate::dev::scsi::message::COMMAND_COMPLETE
-    );
+    assert_eq!(transfer(&rig, None), crate::scsi::status::GOOD);
+    assert_eq!(transfer(&rig, None), crate::scsi::message::COMMAND_COMPLETE);
     assert_eq!(rig.phase(), None);
 }
 
@@ -549,7 +546,7 @@ fn pseudo_dma_sends_a_command_block_too() {
     let rig = rig();
     let _ = command(&rig, &[0x03, 0, 0, 0, 18, 0]);
     select(&rig);
-    transfer(&rig, Some(crate::dev::scsi::message::IDENTIFY));
+    transfer(&rig, Some(crate::scsi::message::IDENTIFY));
     rig.wr(INITIATOR_COMMAND, ICR_ASSERT_DATA);
     assert_eq!(rig.phase(), Phase::Command.mci());
     rig.wr(TARGET_COMMAND, Phase::Command.mci().unwrap());
@@ -600,7 +597,7 @@ fn a_debug_access_moves_nothing() {
     // a debug read hands over the latch and moves nothing.
     let _ = command(&rig, &[0x03, 0, 0, 0, 18, 0]);
     select(&rig);
-    transfer(&rig, Some(crate::dev::scsi::message::IDENTIFY));
+    transfer(&rig, Some(crate::scsi::message::IDENTIFY));
     rig.wr(INITIATOR_COMMAND, 0);
     for byte in [0x08u8, 0, 0, 9, 1, 0] {
         transfer(&rig, Some(byte));
@@ -621,7 +618,7 @@ fn a_debug_access_moves_nothing() {
         .window
         .write(u64::from(MODE) * STRIDE + 1, Width::U8, 0, MemAttrs::DEBUG)
         .expect_err("a debug write is refused");
-    assert_eq!(err, crate::core::error::BusError::BadAccess);
+    assert_eq!(err, rsemu_core::error::BusError::BadAccess);
 }
 
 fn snapshot(chip: &Ncr5380) -> Vec<u8> {
@@ -642,7 +639,7 @@ fn a_snapshot_round_trips_to_identical_state() {
     // pseudo-DMA transfer started and an interrupt latched.
     let _ = command(&saved, &[0x03, 0, 0, 0, 18, 0]);
     select(&saved);
-    transfer(&saved, Some(crate::dev::scsi::message::IDENTIFY));
+    transfer(&saved, Some(crate::scsi::message::IDENTIFY));
     saved.wr(INITIATOR_COMMAND, 0);
     for byte in [0x08u8, 0, 0, 5, 1, 0] {
         transfer(&saved, Some(byte));
@@ -685,7 +682,7 @@ fn a_snapshot_with_a_nonsense_dma_direction_is_refused() {
 fn a_board_reset_clears_the_chip_but_not_the_cable() {
     let rig = rig();
     select(&rig);
-    Device::reset(rig.chip.as_ref(), crate::core::device::ResetKind::Cold);
+    Device::reset(rig.chip.as_ref(), rsemu_core::device::ResetKind::Cold);
     // §9.1: "This is a chip reset only and does not create an SCSI bus reset
     // condition", so no interrupt — but the chip has let go of `BSY`, which
     // the target sees as the initiator abandoning the connection.
@@ -693,7 +690,7 @@ fn a_board_reset_clears_the_chip_but_not_the_cable() {
     assert_eq!(rig.chip.connected(), None);
     assert_eq!(rig.rd(INITIATOR_COMMAND), 0);
     assert_eq!(
-        crate::dev::scsi::Target::phase(rig.drive.as_ref()),
+        crate::scsi::Target::phase(rig.drive.as_ref()),
         Phase::BusFree
     );
 }

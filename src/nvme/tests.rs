@@ -11,11 +11,11 @@ use super::*;
 use alloc::vec;
 use alloc::vec::Vec;
 
-use crate::core::space::{AddressSpace, MemOps, RamStore, Region, RequesterId, UnassignedPolicy};
-use crate::core::state::{ChunkReader, MachineShape, Migrations, StateReader, StateWriter};
-use crate::core::value::Width;
-use crate::core::wire::{Level, Resolve, Wire, WireIdAllocator, WireSource};
-use crate::dev::medium::Medium;
+use rsemu_core::dev::medium::Medium;
+use rsemu_core::space::{AddressSpace, MemOps, RamStore, Region, RequesterId, UnassignedPolicy};
+use rsemu_core::state::{ChunkReader, MachineShape, Migrations, StateReader, StateWriter};
+use rsemu_core::value::Width;
+use rsemu_core::wire::{Level, Resolve, Wire, WireIdAllocator, WireSource};
 
 /// Where guest RAM starts. Not zero, so that a null pointer in a command is a
 /// bus fault the controller has to survive rather than a plausible read.
@@ -854,7 +854,7 @@ fn the_interrupt_pin_register_names_the_pin_the_controller_drives() {
     let rig = rig();
     let config = Function::fresh_config(0x1b36, 0x0010, 0);
     assert_eq!(config.byte(config::INTERRUPT_PIN), rig.ctrl.intx().pin().0);
-    assert_eq!(rig.ctrl.intx().pin(), crate::bus::pci::IntxPin::A);
+    assert_eq!(rig.ctrl.intx().pin(), rsemu_bus::pci::IntxPin::A);
 }
 
 // ---------------------------------------------------------------------------
@@ -1060,15 +1060,15 @@ impl Medium for NoSync {
         self.0.len()
     }
 
-    fn read_at(&self, offset: u64, dst: &mut [u8]) -> crate::core::space::MemResult {
+    fn read_at(&self, offset: u64, dst: &mut [u8]) -> rsemu_core::space::MemResult {
         RamStore::read_at(&self.0, offset, dst)
     }
 
-    fn write_at(&self, offset: u64, src: &[u8]) -> crate::core::space::MemResult {
+    fn write_at(&self, offset: u64, src: &[u8]) -> rsemu_core::space::MemResult {
         RamStore::write_at(&self.0, offset, src)
     }
 
-    fn flush(&self) -> crate::core::space::MemResult {
-        Err(crate::core::error::BusError::Unassigned)
+    fn flush(&self) -> rsemu_core::space::MemResult {
+        Err(rsemu_core::error::BusError::Unassigned)
     }
 }

@@ -1,7 +1,7 @@
 //! NCR 53C710: a SCSI I/O Processor.
 //!
 //! The second initiator in `dev/scsi`'s split, and a very different animal from
-//! [`crate::dev::wd33c93`]. A WD33C93A is a peripheral: the host writes a
+//! [`crate::wd33c93`]. A WD33C93A is a peripheral: the host writes a
 //! command register and the chip does one SCSI step. A 53C710 is a **processor**
 //! — it fetches its own instructions out of host memory, masters the bus for
 //! both the fetch and the data, and only interrupts the host when its program
@@ -62,8 +62,8 @@
 //! * **Target role.** `SCNTL0`'s `TRG` bit is stored and ignored, and the
 //!   target-mode I/O opcodes (`Disconnect`, `Set`/`Clear` of `TARGET`) do
 //!   nothing to the bus. This chip is an initiator; the targets in this tree are
-//!   [`crate::dev::scsi::disk`] and friends.
-//! * **Reselection.** No target here disconnects (see [`crate::dev::scsi`],
+//!   [`crate::scsi::disk`] and friends.
+//! * **Reselection.** No target here disconnects (see [`crate::scsi`],
 //!   which says so and says why), so `Wait Reselect` only ever leaves by its
 //!   alternate address when the host sets `SIGP`. That is the path Commodore's
 //!   driver actually uses, and it is exercised; a reselection that arrives from
@@ -103,7 +103,7 @@
 //! *NCR 53C710 SCSI I/O Processor Data Manual* — the register map and every
 //! register bit, the interrupt model (`ISTAT`, `DSTAT`/`DIEN`, `SSTAT0`/`SIEN`),
 //! the SCRIPTS instruction formats, and the big-endian mode. X3.131-1994 for
-//! what the phases mean; see [`crate::dev::scsi`].
+//! what the phases mean; see [`crate::scsi`].
 //!
 //! **No emulator source of any licence was consulted, no FPGA reimplementation
 //! was opened, and no Kickstart was disassembled** (`CLAUDE.md`, provenance).
@@ -119,21 +119,21 @@ use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::sync::{Arc, Weak};
 
-use crate::core::device::{
+use crate::scsi::{self, Bus, Phase, Target, buses, message};
+use rsemu_core::device::{
     Device, DeviceClass, Export, ExportId, PropertySpec, RealizeCtx, ResetKind,
 };
-use crate::core::error::{BusError, Error, Result};
-use crate::core::props::{Props, ValueKind};
-use crate::core::space::{
+use rsemu_core::error::{BusError, Error, Result};
+use rsemu_core::machine::realize::{BindCtx, Instance};
+use rsemu_core::machine::validate::{ClassSchema, PortDir, PropSchema};
+use rsemu_core::props::{Props, ValueKind};
+use rsemu_core::space::{
     AccessConstraints, AddressSpace, MemAttrs, MemOps, MemResult, Region, RegionRef, RequesterId,
 };
-use crate::core::state::{ChunkReader, ChunkWriter, Sink, Source};
-use crate::core::sync::{LockRank, Mutex};
-use crate::core::value::{Endian, Width};
-use crate::core::wire::{Level, WireSource};
-use crate::dev::scsi::{self, Bus, Phase, Target, buses, message};
-use crate::machine::realize::{BindCtx, Instance};
-use crate::machine::validate::{ClassSchema, PortDir, PropSchema};
+use rsemu_core::state::{ChunkReader, ChunkWriter, Sink, Source};
+use rsemu_core::sync::{LockRank, Mutex};
+use rsemu_core::value::{Endian, Width};
+use rsemu_core::wire::{Level, WireSource};
 
 /// The class name a machine file writes.
 pub const CLASS_NAME: &str = "ncr.53c710";
@@ -1533,7 +1533,7 @@ pub struct Ncr53c710 {
 /// Where the controller's lock sits in the ranked order.
 ///
 /// Below [`scsi::BUS_RANK`], so an instruction may hold it while it looks a
-/// target up. A distinct number from [`crate::dev::wd33c93::CHIP_RANK`] because
+/// target up. A distinct number from [`crate::wd33c93::CHIP_RANK`] because
 /// a board that someday held both would otherwise have no deterministic order.
 ///
 /// Nothing here holds it across an outward call, and it is not a style point:
@@ -1774,7 +1774,7 @@ impl Instance for Ncr53c710 {
 /// # Errors
 ///
 /// [`Error::Config`] if something already claimed the name.
-pub fn register(registry: &mut crate::core::Registry) -> Result<()> {
+pub fn register(registry: &mut rsemu_core::Registry) -> Result<()> {
     registry.add(&CLASS)
 }
 
@@ -1783,7 +1783,7 @@ pub fn register(registry: &mut crate::core::Registry) -> Result<()> {
 /// # Errors
 ///
 /// [`Error::Config`] if the class is already bound.
-pub fn bind(bindings: &mut crate::machine::Bindings) -> Result<()> {
+pub fn bind(bindings: &mut rsemu_core::machine::Bindings) -> Result<()> {
     bindings.bind(CLASS_NAME, |props| Ok(Arc::new(Ncr53c710::new(props)?)))
 }
 
@@ -1804,7 +1804,7 @@ pub fn schema() -> ClassSchema {
 ///
 /// Exposed because a test that hand-assembles a SCRIPTS program needs the same
 /// byte Commodore's driver puts in its message-out buffer, and
-/// [`crate::dev::scsi::message`] is where its parts are defined.
+/// [`crate::scsi::message`] is where its parts are defined.
 #[must_use]
 pub const fn identify(lun: u8, disconnect: bool) -> u8 {
     message::IDENTIFY | if disconnect { message::DISC_PRIV } else { 0 } | (lun & message::LUN_MASK)

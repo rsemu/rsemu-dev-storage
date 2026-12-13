@@ -6,11 +6,11 @@
 //! snapshot policy.
 
 use super::*;
-use crate::core::error::BusError;
-use crate::dev::blk::{bus_error, media_error};
-use crate::dev::medium::Medium;
+use crate::blk::{bus_error, media_error};
 use alloc::vec;
 use fstool::block::{CrashInject, FailAfter, MemoryBackend};
+use rsemu_core::dev::medium::Medium;
+use rsemu_core::error::BusError;
 use std::path::PathBuf;
 
 /// A scratch path nobody else in this process is using.
@@ -67,8 +67,8 @@ fn a_read_only_image_refuses_writes_with_protected_not_bad_access() {
     // told a guest "no such sector" would be lying about its geometry.
     #[cfg(feature = "dev-ata-disk")]
     assert_eq!(
-        crate::dev::ata::disk::error_bit(BusError::Protected),
-        crate::dev::ata::disk::ERR_ABRT
+        crate::ata::disk::error_bit(BusError::Protected),
+        crate::ata::disk::ERR_ABRT
     );
     // And a flush on a drive that cannot be written succeeds, because nothing
     // is pending: a guest's barrier must not look broken.
@@ -261,8 +261,8 @@ fn a_corrupt_image_is_uncorrectable_rather_than_a_missing_sector() {
     assert_eq!(media_error(&corrupt), BusError::Unassigned);
     #[cfg(feature = "dev-ata-disk")]
     assert_eq!(
-        crate::dev::ata::disk::error_bit(media_error(&corrupt)),
-        crate::dev::ata::disk::ERR_UNC
+        crate::ata::disk::error_bit(media_error(&corrupt)),
+        crate::ata::disk::ERR_UNC
     );
     // Everything else is unchanged by the narrowing.
     for e in [

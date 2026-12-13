@@ -35,7 +35,7 @@
 //!
 //! # Time
 //!
-//! **Deliberately zero**, the same choice [`crate::dev::flash::cfi`] makes and
+//! **Deliberately zero**, the same choice [`crate::flash::cfi`] makes and
 //! for a weaker version of the same reason. A real card's programming time is
 //! real: after a `CMD24` it pulls DAT0 low for anywhere between a hundred
 //! microseconds and a quarter of a second, and firmware polls `CMD13` or the
@@ -96,18 +96,18 @@ use alloc::sync::Arc;
 use alloc::vec;
 use alloc::vec::Vec;
 
-use crate::core::device::{
+use rsemu_core::dev::medium::{self, Medium};
+use rsemu_core::device::{
     Device, DeviceClass, Export, ExportId, PropertySpec, RealizeCtx, ResetKind,
 };
-use crate::core::error::{Error, Result};
-use crate::core::props::{Props, ValueKind};
-use crate::core::space::RamStore;
-use crate::core::state::{ChunkReader, ChunkWriter, Sink, Source};
-use crate::core::sync::{LockRank, Mutex};
-use crate::core::wire::{Level, WireSource};
-use crate::dev::medium::{self, Medium};
-use crate::machine::realize::Instance;
-use crate::machine::validate::{ClassSchema, PropSchema};
+use rsemu_core::error::{Error, Result};
+use rsemu_core::machine::realize::Instance;
+use rsemu_core::machine::validate::{ClassSchema, PropSchema};
+use rsemu_core::props::{Props, ValueKind};
+use rsemu_core::space::RamStore;
+use rsemu_core::state::{ChunkReader, ChunkWriter, Sink, Source};
+use rsemu_core::sync::{LockRank, Mutex};
+use rsemu_core::wire::{Level, WireSource};
 
 /// The class name a machine description writes.
 pub const CLASS_NAME: &str = "sd.card";
@@ -691,7 +691,7 @@ impl Backing {
     /// counts `C_SIZE` in 512 KiB units, so an image of any other length is
     /// rounded up to the next one. The tail past the image reads as zero,
     /// which is what an erased card reads as (SCR `DATA_STAT_AFTER_ERASE`).
-    fn read_at(&self, offset: u64, dst: &mut [u8]) -> crate::core::space::MemResult {
+    fn read_at(&self, offset: u64, dst: &mut [u8]) -> rsemu_core::space::MemResult {
         match self {
             Backing::Ram(ram) => ram.read_at(offset, dst),
             Backing::Drive(m) => {
@@ -707,7 +707,7 @@ impl Backing {
     }
 
     /// Write `src` at `offset`. Past a drive's end is out of range.
-    fn write_at(&self, offset: u64, src: &[u8]) -> crate::core::space::MemResult {
+    fn write_at(&self, offset: u64, src: &[u8]) -> rsemu_core::space::MemResult {
         match self {
             Backing::Ram(ram) => ram.write_at(offset, src),
             Backing::Drive(m) => m.write_at(offset, src),
@@ -719,7 +719,7 @@ impl Backing {
     /// Nothing to do for RAM. For a drive it is the medium's own `flush`,
     /// which on an image file is what writes out the metadata that finds the
     /// bytes a guest has written.
-    fn flush(&self) -> crate::core::space::MemResult {
+    fn flush(&self) -> rsemu_core::space::MemResult {
         match self {
             Backing::Ram(_) => Ok(()),
             Backing::Drive(m) => m.flush(),
@@ -727,7 +727,7 @@ impl Backing {
     }
 
     /// Set `len` bytes from `offset` to `value`.
-    fn fill(&self, offset: u64, len: u64, value: u8) -> crate::core::space::MemResult {
+    fn fill(&self, offset: u64, len: u64, value: u8) -> rsemu_core::space::MemResult {
         match self {
             Backing::Ram(ram) => ram.fill(offset, len, value),
             Backing::Drive(m) => {
@@ -759,7 +759,7 @@ impl Backing {
     /// the part a drive's medium has room for. The rest of a drive-backed
     /// card is the rounding up to the CSD's unit, which reads as zero and
     /// which the snapshot therefore holds as zero.
-    fn restore(&self, bytes: &[u8]) -> crate::core::space::MemResult {
+    fn restore(&self, bytes: &[u8]) -> rsemu_core::space::MemResult {
         match self {
             Backing::Ram(ram) => ram.write_at(0, bytes),
             Backing::Drive(m) => {
@@ -870,7 +870,7 @@ impl SdCard {
         let _ = r.optional_str("slot")?;
         let image = r
             .optional_media("image")?
-            .map(crate::core::props::Media::to_bytes);
+            .map(rsemu_core::props::Media::to_bytes);
         let password = r.or_str("password", "")?.as_bytes().to_vec();
         r.finish()?;
         if password.len() > 16 {
@@ -1812,7 +1812,7 @@ impl SdCard {
 
     /// Read from partition `part`'s array: the user area, or one of an
     /// eMMC's own.
-    fn part_read(&self, part: u8, offset: u64, dst: &mut [u8]) -> crate::core::space::MemResult {
+    fn part_read(&self, part: u8, offset: u64, dst: &mut [u8]) -> rsemu_core::space::MemResult {
         match (part, &self.mmc) {
             (1 | 2, Some(mmc)) => mmc.boot[usize::from(part - 1)].read_at(offset, dst),
             (3, Some(mmc)) => mmc.rpmb.read_at(offset, dst),
@@ -1821,7 +1821,7 @@ impl SdCard {
     }
 
     /// Write to partition `part`'s array.
-    fn part_write(&self, part: u8, offset: u64, src: &[u8]) -> crate::core::space::MemResult {
+    fn part_write(&self, part: u8, offset: u64, src: &[u8]) -> rsemu_core::space::MemResult {
         match (part, &self.mmc) {
             (1 | 2, Some(mmc)) => mmc.boot[usize::from(part - 1)].write_at(offset, src),
             (3, Some(mmc)) => mmc.rpmb.write_at(offset, src),
@@ -2860,7 +2860,7 @@ impl CardDevice {
     pub fn new(props: &Props) -> Result<CardDevice> {
         let slot = props
             .get("slot")
-            .and_then(crate::core::props::Value::as_str)
+            .and_then(rsemu_core::props::Value::as_str)
             .unwrap_or(super::DEFAULT_SLOT)
             .to_string();
         // A `drive` the run left empty, with no `size` to fall back on, is an
@@ -2870,7 +2870,7 @@ impl CardDevice {
         // it with a card of whatever size the host pushes in.
         let drive = props
             .get("drive")
-            .and_then(crate::core::props::Value::as_str);
+            .and_then(rsemu_core::props::Value::as_str);
         let supplied = match (drive, props.hosts()) {
             (Some(name), Some(hosts)) => {
                 medium::get(hosts, name)?.is_some_and(|slot| slot.is_occupied())
@@ -2884,13 +2884,13 @@ impl CardDevice {
             && props.get("size").is_none_or(|v| v.as_size() == Some(0));
         let password = props
             .get("password")
-            .and_then(crate::core::props::Value::as_str)
+            .and_then(rsemu_core::props::Value::as_str)
             .unwrap_or("")
             .as_bytes()
             .to_vec();
         let readonly = props
             .get("readonly")
-            .and_then(crate::core::props::Value::as_bool)
+            .and_then(rsemu_core::props::Value::as_bool)
             .unwrap_or(false);
         let card = if empty {
             let id = Identity::new(
@@ -3167,7 +3167,7 @@ impl Instance for CardDevice {}
 /// # Errors
 ///
 /// [`Error::Config`] if something already claimed the name.
-pub fn register(registry: &mut crate::core::Registry) -> Result<()> {
+pub fn register(registry: &mut rsemu_core::Registry) -> Result<()> {
     registry.add(&CLASS)
 }
 
@@ -3176,7 +3176,7 @@ pub fn register(registry: &mut crate::core::Registry) -> Result<()> {
 /// # Errors
 ///
 /// [`Error::Config`] if the class is already bound.
-pub fn bind(bindings: &mut crate::machine::Bindings) -> Result<()> {
+pub fn bind(bindings: &mut rsemu_core::machine::Bindings) -> Result<()> {
     bindings.bind(CLASS_NAME, |props| Ok(Arc::new(CardDevice::new(props)?)))
 }
 
@@ -3200,7 +3200,7 @@ pub fn schema() -> ClassSchema {
         .prop(PropSchema::new("year", ValueKind::Uint).range(2000, 2255))
         .prop(PropSchema::new("month", ValueKind::Uint).range(1, 12))
         .prop(PropSchema::new("rca", ValueKind::Uint).range(1, 0xffff))
-        .port(CD_PIN, crate::machine::validate::PortDir::Out)
+        .port(CD_PIN, rsemu_core::machine::validate::PortDir::Out)
 }
 
 #[cfg(test)]

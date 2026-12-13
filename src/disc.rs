@@ -20,9 +20,9 @@
 //! Two devices in this tree hold a CD and they share no bus, no register file
 //! and no command set:
 //!
-//! * [`ata::atapi`](crate::dev::ata::atapi) — a packet device on an ATA cable
+//! * [`ata::atapi`](crate::ata::atapi) — a packet device on an ATA cable
 //!   or a Serial ATA port, answering SFF-8020i command descriptor blocks;
-//! * [`amiga::cdrom`](crate::dev::amiga::cdrom) — the CD32's mechanism, reached
+//! * [`amiga::cdrom`](https://github.com/rsemu/rsemu-dev-amiga/blob/master/src/amiga/cdrom.rs) — the CD32's mechanism, reached
 //!   through Akiko's message ring and answering nothing resembling SCSI.
 //!
 //! Both need the same four things and neither may depend on the other, so the
@@ -79,8 +79,8 @@ use alloc::sync::Arc;
 use alloc::vec;
 use alloc::vec::Vec;
 
-use crate::core::error::{Error, Result};
-use crate::dev::medium::{self, Medium};
+use rsemu_core::dev::medium::{self, Medium};
+use rsemu_core::error::{Error, Result};
 
 // ---------------------------------------------------------------------------
 // the numbers
@@ -532,7 +532,7 @@ pub fn iso_image(sectors: u64) -> Vec<u8> {
 /// A flat buffer holding `bytes`, as a medium.
 #[cfg(test)]
 fn store(bytes: &[u8]) -> Arc<dyn Medium> {
-    let ram = crate::core::space::RamStore::new(bytes.len() as u64);
+    let ram = rsemu_core::space::RamStore::new(bytes.len() as u64);
     // A fresh store nobody else has a handle on; the write cannot fail.
     let _ = ram.write_at(0, bytes);
     Arc::new(ram) as Arc<dyn Medium>

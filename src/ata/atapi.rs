@@ -4,7 +4,7 @@
 //! [`super::disk`] states: nothing here knows what `0x170` is, and nothing here
 //! has a register *offset*. It reaches a cable through
 //! [`AtaDevice`], the same six calls a hard disk answers, and
-//! [`crate::dev::pc::ide`] cannot tell which of the two it is talking to —
+//! [`rsemu_dev_pc::ide`](https://github.com/rsemu/rsemu-dev-pc/blob/master/src/ide.rs) cannot tell which of the two it is talking to —
 //! which is the truth about the ribbon cable and the reason ATAPI exists at
 //! all.
 //!
@@ -82,7 +82,7 @@
 //! # The disc
 //!
 //! A [`Disc`], which is
-//! [`crate::dev::disc`]'s and not this file's: the sector layout, the
+//! [`crate::disc`]'s and not this file's: the sector layout, the
 //! 150-frame lead-in an MSF address carries and the synthesised one-track
 //! table of contents are facts about a compact disc rather than about a command
 //! set, and the CD32's drive — on a bus with no ATA anywhere near it — needs
@@ -135,18 +135,18 @@ use super::disk::{
     put_string,
 };
 use super::{AtaDevice, Phase, Registers, Taskfile, TaskfileDevice};
-use crate::core::device::{
+use crate::disc::{self, Disc};
+use rsemu_core::dev::medium::{self, Medium, Snapshot};
+use rsemu_core::device::{
     Device, DeviceClass, Export, ExportId, PropertySpec, RealizeCtx, ResetKind,
 };
-use crate::core::error::{Error, Result};
-use crate::core::props::{Props, ValueKind};
-use crate::core::space::RamStore;
-use crate::core::state::{ChunkReader, ChunkWriter, Sink, Source as _};
-use crate::core::sync::{AtomicU64, LockRank, Mutex, Ordering};
-use crate::dev::disc::{self, Disc};
-use crate::dev::medium::{self, Medium, Snapshot};
-use crate::machine::realize::Instance;
-use crate::machine::validate::{ClassSchema, PropSchema};
+use rsemu_core::error::{Error, Result};
+use rsemu_core::machine::realize::Instance;
+use rsemu_core::machine::validate::{ClassSchema, PropSchema};
+use rsemu_core::props::{Props, ValueKind};
+use rsemu_core::space::RamStore;
+use rsemu_core::state::{ChunkReader, ChunkWriter, Sink, Source as _};
+use rsemu_core::sync::{AtomicU64, LockRank, Mutex, Ordering};
 
 /// The class name a machine description writes.
 pub const CLASS_NAME: &str = "ata.cdrom";
@@ -589,8 +589,8 @@ impl AtapiDrive {
     pub fn new(props: &Props) -> Result<AtapiDrive> {
         let mut r = props.reader();
         let media = r.optional_media("image")?;
-        let slot = media.map(crate::core::props::Media::name);
-        let image = media.map(crate::core::props::Media::to_bytes);
+        let slot = media.map(rsemu_core::props::Media::name);
+        let image = media.map(rsemu_core::props::Media::to_bytes);
         let position = match r.or_enum("position", "master", &["master", "slave"])? {
             "slave" => Position::Device1,
             _ => Position::Device0,
@@ -2047,7 +2047,7 @@ impl CdromDevice {
     pub fn new(props: &Props) -> Result<CdromDevice> {
         let bay = props
             .get("bay")
-            .and_then(crate::core::props::Value::as_str)
+            .and_then(rsemu_core::props::Value::as_str)
             .unwrap_or(super::DEFAULT_BAY)
             .to_string();
         let drive = Arc::new(AtapiDrive::new(props)?);
@@ -2162,7 +2162,7 @@ impl Instance for CdromDevice {}
 /// # Errors
 ///
 /// [`Error::Config`] if something already claimed the name.
-pub fn register(registry: &mut crate::core::Registry) -> Result<()> {
+pub fn register(registry: &mut rsemu_core::Registry) -> Result<()> {
     registry.add(&CLASS)
 }
 
@@ -2171,7 +2171,7 @@ pub fn register(registry: &mut crate::core::Registry) -> Result<()> {
 /// # Errors
 ///
 /// [`Error::Config`] if the class is already bound.
-pub fn bind(bindings: &mut crate::machine::Bindings) -> Result<()> {
+pub fn bind(bindings: &mut rsemu_core::machine::Bindings) -> Result<()> {
     bindings.bind(CLASS_NAME, |props| Ok(Arc::new(CdromDevice::new(props)?)))
 }
 

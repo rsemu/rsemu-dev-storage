@@ -7,7 +7,7 @@
 //! model of one: a host adapter that decodes eight ports drives a command by
 //! writing Features, Sector Count, three address bytes, Device and finally
 //! Command, and the drive starts on the last of those. That is what
-//! [`crate::dev::pc::ide`] does and it will keep doing it.
+//! [`rsemu_dev_pc::ide`](https://github.com/rsemu/rsemu-dev-pc/blob/master/src/ide.rs) does and it will keep doing it.
 //!
 //! A **Serial ATA** host adapter has no such cable. It receives a
 //! Register - Host to Device FIS — a twenty-byte structure carrying the whole
@@ -181,7 +181,7 @@ impl Phase {
 /// packet device as readily as a hard disk, the two differ in their command
 /// *set* and not in their transport, and an engine typed on [`AtaDisk`] could
 /// only ever drive one of them. The cable's trait is
-/// [`AtaDevice`](crate::dev::ata::AtaDevice) and this is its supertrait
+/// [`AtaDevice`](crate::ata::AtaDevice) and this is its supertrait
 /// relationship spelled the honest way round: everything that answers a
 /// taskfile also answers the eight registers, because the taskfile *is* those
 /// registers arriving all at once.
@@ -204,7 +204,7 @@ impl Phase {
 ///    [`taskfile_phase`](TaskfileDevice::taskfile_phase) again.
 /// 4. On [`Phase::Done`], report
 ///    [`taskfile_registers`](TaskfileDevice::taskfile_registers).
-pub trait TaskfileDevice: crate::dev::ata::AtaDevice {
+pub trait TaskfileDevice: crate::ata::AtaDevice {
     /// Run `tf`, and say where the command got to.
     fn taskfile_start(&self, tf: &Taskfile) -> Phase;
 

@@ -5,11 +5,11 @@
 //! has. `contents()` is used to *check* the array, never to change it.
 
 use super::*;
-use crate::bus::spi::{Lines, SpiBus, exchange, exchange_wide, pin as spi_pin};
-use crate::core::props::Value;
-use crate::core::state::{MachineShape, Migrations, StateReader, StateWriter};
-use crate::core::wire::Level;
-use crate::dev::medium::{self, Medium};
+use rsemu_bus::spi::{Lines, SpiBus, exchange, exchange_wide, pin as spi_pin};
+use rsemu_core::dev::medium::{self, Medium};
+use rsemu_core::props::Value;
+use rsemu_core::state::{MachineShape, Migrations, StateReader, StateWriter};
+use rsemu_core::wire::Level;
 
 /// A 1 MiB part, which is small enough to erase in a test and still a power of
 /// two with a plausible capacity byte.
@@ -830,8 +830,8 @@ fn a_v2_chunk_loads_with_the_factory_configuration() {
     let reader = StateReader::new(&v2).expect("a v2 snapshot");
     let chunk = reader
         .load("nor", CLASS.name, CLASS.version, &{
-            let mut m = crate::core::state::Migrations::new();
-            crate::dev::flash::spinor::migrations(&mut m).expect("the component's migrations");
+            let mut m = rsemu_core::state::Migrations::new();
+            crate::flash::spinor::migrations(&mut m).expect("the component's migrations");
             m
         })
         .expect("a v2 chunk upgrades");
@@ -869,8 +869,8 @@ fn a_v2_chunk_caught_in_a_dummy_phase_counts_its_bytes_as_clocks() {
     let reader = StateReader::new(&v2).expect("still well framed");
     let chunk = reader
         .load("nor", CLASS.name, CLASS.version, &{
-            let mut m = crate::core::state::Migrations::new();
-            crate::dev::flash::spinor::migrations(&mut m).expect("the component's migrations");
+            let mut m = rsemu_core::state::Migrations::new();
+            crate::flash::spinor::migrations(&mut m).expect("the component's migrations");
             m
         })
         .expect("a v2 chunk upgrades");
@@ -902,8 +902,8 @@ fn a_v1_chunk_loads_into_this_build_and_the_part_runs_on() {
     let reader = StateReader::new(&v1).expect("a v1 snapshot");
     let chunk = reader
         .load("nor", CLASS.name, CLASS.version, &{
-            let mut m = crate::core::state::Migrations::new();
-            crate::dev::flash::spinor::migrations(&mut m).expect("the component's migrations");
+            let mut m = rsemu_core::state::Migrations::new();
+            crate::flash::spinor::migrations(&mut m).expect("the component's migrations");
             m
         })
         .expect("a v1 chunk upgrades");
@@ -952,8 +952,8 @@ fn the_migration_survives_a_chunk_that_is_not_a_v1_chunk() {
     // reads a snapshot: the step must not panic on bytes that are nothing like
     // a v1 chunk, and the v2 `load` behind it must reject them.
     let table = {
-        let mut m = crate::core::state::Migrations::new();
-        crate::dev::flash::spinor::migrations(&mut m).expect("the component's migrations");
+        let mut m = rsemu_core::state::Migrations::new();
+        crate::flash::spinor::migrations(&mut m).expect("the component's migrations");
         m
     };
     for hostile in [
@@ -1010,7 +1010,7 @@ fn a_size_that_is_not_a_power_of_two_is_refused() {
 
 #[test]
 fn an_image_larger_than_the_part_is_refused() {
-    use crate::core::props::Media;
+    use rsemu_core::props::Media;
     let image = Media::new("flash", alloc::vec![0u8; (SIZE + 1) as usize]);
     let e = SpiNor::new(
         &Props::new()
@@ -1024,7 +1024,7 @@ fn an_image_larger_than_the_part_is_refused() {
 
 #[test]
 fn a_bound_image_is_the_initial_contents_and_the_rest_stays_erased() {
-    use crate::core::props::Media;
+    use rsemu_core::props::Media;
     let image = Media::new("flash", alloc::vec![0xa5u8; 8]);
     let part = part_with(
         Props::new()
@@ -1045,8 +1045,8 @@ fn a_bound_image_is_the_initial_contents_and_the_rest_stays_erased() {
 
 /// A part whose media slot has `medium` installed under it.
 fn backed(medium: Arc<dyn Medium>, size: u64) -> Result<SpiNor> {
-    use crate::core::hosts::HostObjects;
-    use crate::core::props::Media;
+    use rsemu_core::hosts::HostObjects;
+    use rsemu_core::props::Media;
 
     let hosts = Arc::new(HostObjects::new());
     medium::install(&hosts, "firmware", medium).expect("nothing else claimed the slot");

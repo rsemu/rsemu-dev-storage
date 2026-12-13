@@ -6,11 +6,11 @@
 //! point of the split.
 
 use super::*;
-use crate::core::props::{Media, Props, Value};
-use crate::core::state::{MachineShape, Migrations, StateReader, StateWriter};
-use crate::dev::scsi::disk::{BLOCK, CLASS_NAME, ScsiDisk};
+use crate::scsi::disk::{BLOCK, CLASS_NAME, ScsiDisk};
 use alloc::vec;
 use alloc::vec::Vec;
+use rsemu_core::props::{Media, Props, Value};
+use rsemu_core::state::{MachineShape, Migrations, StateReader, StateWriter};
 
 /// The chunk version `scsi.disk` writes; private to that module, so the test
 /// names it rather than importing it.
@@ -407,7 +407,7 @@ fn a_media_slot_with_no_bytes_is_an_empty_address() {
 
 #[test]
 fn two_drives_at_one_address_is_a_configuration_error() {
-    let hosts = Arc::new(crate::core::hosts::HostObjects::new());
+    let hosts = Arc::new(rsemu_core::hosts::HostObjects::new());
     let make = |id: u64| {
         Props::new()
             .with("image", Value::Media(Media::new("hd0", vec![0u8; 8 * 512])))
@@ -429,7 +429,7 @@ fn snapshot(d: &DiskDevice) -> Vec<u8> {
     let mut w = StateWriter::new(shape);
     {
         let mut chunk = w.chunk("hd0", CLASS_NAME, STATE_VERSION).unwrap();
-        crate::core::device::Device::save(d, &mut chunk).unwrap();
+        rsemu_core::device::Device::save(d, &mut chunk).unwrap();
     }
     w.to_vec().unwrap()
 }
@@ -468,7 +468,7 @@ fn a_snapshot_round_trips_to_identical_state() {
     let chunk = reader
         .load("hd0", CLASS_NAME, STATE_VERSION, &Migrations::new())
         .unwrap();
-    crate::core::device::Device::load(&restored, &mut chunk.reader()).unwrap();
+    rsemu_core::device::Device::load(&restored, &mut chunk.reader()).unwrap();
     assert_eq!(snapshot(&restored), bytes, "identical state");
 
     // And the restored target carries on from where the other one stopped.
@@ -489,7 +489,7 @@ fn a_snapshot_from_a_different_address_is_refused() {
     let chunk = reader
         .load("hd0", CLASS_NAME, STATE_VERSION, &Migrations::new())
         .unwrap();
-    let e = crate::core::device::Device::load(&other, &mut chunk.reader())
+    let e = rsemu_core::device::Device::load(&other, &mut chunk.reader())
         .expect_err("address 0 is not address 5");
     assert!(alloc::format!("{e}").contains("address"), "{e}");
 }
@@ -516,13 +516,13 @@ fn doctored(bytes: &[u8], patch: impl FnOnce(&mut Vec<u8>)) -> Vec<u8> {
 /// its valid flag.
 const TAIL: usize = 8 + 8 + 8 + 1 + 3 + 4 + 1;
 
-fn load_doctored(bytes: &[u8]) -> crate::core::error::Result<()> {
+fn load_doctored(bytes: &[u8]) -> rsemu_core::error::Result<()> {
     let restored = device(0);
     let reader = StateReader::new(bytes).unwrap();
     let chunk = reader
         .load("hd0", CLASS_NAME, STATE_VERSION, &Migrations::new())
         .unwrap();
-    crate::core::device::Device::load(&restored, &mut chunk.reader())?;
+    rsemu_core::device::Device::load(&restored, &mut chunk.reader())?;
     // Had it loaded, this is the access the bad state was going to break.
     let back = restored.drive().expect("a drive");
     let t: &dyn Target = back.as_ref();

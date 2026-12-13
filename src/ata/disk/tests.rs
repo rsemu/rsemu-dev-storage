@@ -13,7 +13,7 @@
 //! rather than only in the drive's own buffer.
 
 use super::*;
-use crate::core::state::{MachineShape, Migrations, StateReader, StateWriter};
+use rsemu_core::state::{MachineShape, Migrations, StateReader, StateWriter};
 
 // ---------------------------------------------------------------------------
 // rigs
@@ -1208,7 +1208,7 @@ fn an_image_with_no_size_sets_the_capacity() {
     let mut props = Props::new();
     props.insert(
         "image",
-        crate::core::props::Media::new("hd0", alloc::vec![0u8; 8 * 512]),
+        rsemu_core::props::Media::new("hd0", alloc::vec![0u8; 8 * 512]),
     );
     let disk = AtaDisk::new(&props)
         .expect("it builds")
@@ -1219,15 +1219,15 @@ fn an_image_with_no_size_sets_the_capacity() {
 #[test]
 fn a_size_that_is_not_a_whole_number_of_sectors_is_refused() {
     let mut props = Props::new();
-    props.insert("size", crate::core::props::Value::Size(1000));
+    props.insert("size", rsemu_core::props::Value::Size(1000));
     assert!(AtaDisk::new(&props).is_err());
 }
 
 #[test]
 fn a_partial_geometry_is_refused_rather_than_half_believed() {
     let mut props = Props::new();
-    props.insert("size", crate::core::props::Value::Size(4096 * 512));
-    props.insert("heads", crate::core::props::Value::Uint(8));
+    props.insert("size", rsemu_core::props::Value::Size(4096 * 512));
+    props.insert("heads", rsemu_core::props::Value::Uint(8));
     assert!(
         AtaDisk::new(&props).is_err(),
         "`cylinders`, `heads` and `sectors` come as a set"
@@ -1270,7 +1270,7 @@ fn a_medium_error_becomes_the_error_register_bit_that_describes_it() {
     // distinction is not cosmetic: IDNF says the sector is not there and UNC
     // says it is there and unreadable, and a driver retries one and not the
     // other.
-    use crate::core::error::BusError;
+    use rsemu_core::error::BusError;
 
     assert_eq!(error_bit(BusError::BadAccess), ERR_IDNF);
     assert_eq!(error_bit(BusError::Unassigned), ERR_UNC);
@@ -1332,7 +1332,7 @@ impl Medium for Flawed {
         Medium::capacity(&self.ram)
     }
 
-    fn read_at(&self, offset: u64, dst: &mut [u8]) -> crate::core::space::MemResult {
+    fn read_at(&self, offset: u64, dst: &mut [u8]) -> rsemu_core::space::MemResult {
         self.reads
             .lock()
             .push((offset / SECTOR, dst.len() as u64 / SECTOR));
@@ -1342,7 +1342,7 @@ impl Medium for Flawed {
         RamStore::read_at(&self.ram, offset, dst)
     }
 
-    fn write_at(&self, offset: u64, src: &[u8]) -> crate::core::space::MemResult {
+    fn write_at(&self, offset: u64, src: &[u8]) -> rsemu_core::space::MemResult {
         self.writes
             .lock()
             .push((offset / SECTOR, src.len() as u64 / SECTOR));
@@ -1621,16 +1621,16 @@ impl Medium for Hollow {
         self.bytes
     }
 
-    fn read_at(&self, _offset: u64, dst: &mut [u8]) -> crate::core::space::MemResult {
+    fn read_at(&self, _offset: u64, dst: &mut [u8]) -> rsemu_core::space::MemResult {
         dst.fill(0);
         Ok(())
     }
 
-    fn write_at(&self, _offset: u64, _src: &[u8]) -> crate::core::space::MemResult {
+    fn write_at(&self, _offset: u64, _src: &[u8]) -> rsemu_core::space::MemResult {
         Ok(())
     }
 
-    fn flush(&self) -> crate::core::space::MemResult {
+    fn flush(&self) -> rsemu_core::space::MemResult {
         if self.flush_fails {
             Err(BusError::Unassigned)
         } else {

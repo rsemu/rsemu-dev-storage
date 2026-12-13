@@ -47,7 +47,7 @@
 //!
 //! # The medium
 //!
-//! [`dev::medium`](crate::dev::medium), the same seam `ata.disk` and an NVMe
+//! [`dev::medium`](rsemu_core::dev::medium), the same seam `ata.disk` and an NVMe
 //! namespace use, so `--media hd0=disk.hdf` and `--drive hd0=disk.qcow2` both
 //! work on a SCSI drive with nothing here changing.
 
@@ -59,15 +59,15 @@ use alloc::sync::Arc;
 use alloc::vec::Vec;
 
 use super::{Bus, Phase, Target, buses, cdb_len, message, sense, status};
-use crate::core::device::{Device, DeviceClass, PropertySpec, RealizeCtx, ResetKind};
-use crate::core::error::{Error, Result};
-use crate::core::props::{Props, ValueKind};
-use crate::core::space::RamStore;
-use crate::core::state::{ChunkReader, ChunkWriter, Sink, Source};
-use crate::core::sync::{LockRank, Mutex};
-use crate::dev::medium::{self, Medium, Snapshot};
-use crate::machine::realize::Instance;
-use crate::machine::validate::{ClassSchema, PropSchema};
+use rsemu_core::dev::medium::{self, Medium, Snapshot};
+use rsemu_core::device::{Device, DeviceClass, PropertySpec, RealizeCtx, ResetKind};
+use rsemu_core::error::{Error, Result};
+use rsemu_core::machine::realize::Instance;
+use rsemu_core::machine::validate::{ClassSchema, PropSchema};
+use rsemu_core::props::{Props, ValueKind};
+use rsemu_core::space::RamStore;
+use rsemu_core::state::{ChunkReader, ChunkWriter, Sink, Source};
+use rsemu_core::sync::{LockRank, Mutex};
 
 /// The class name a machine file writes.
 pub const CLASS_NAME: &str = "scsi.disk";
@@ -1244,8 +1244,8 @@ impl DiskDevice {
         let mut r = props.reader();
         let size = r.or_size("size", 0)?;
         let media = r.optional_media("image")?;
-        let slot = media.map(crate::core::props::Media::name);
-        let image = media.map(crate::core::props::Media::to_bytes);
+        let slot = media.map(rsemu_core::props::Media::name);
+        let image = media.map(rsemu_core::props::Media::to_bytes);
         let bus_name = r.or_str("bus", super::DEFAULT_BUS)?.to_string();
         let id = r.or_range("id", 0u64, 0..=7)? as u8;
         let read_only = r.or("readonly", false)?;
@@ -1400,7 +1400,7 @@ impl Instance for DiskDevice {}
 /// # Errors
 ///
 /// [`Error::Config`] if something already claimed the name.
-pub fn register(registry: &mut crate::core::Registry) -> Result<()> {
+pub fn register(registry: &mut rsemu_core::Registry) -> Result<()> {
     registry.add(&CLASS)
 }
 
@@ -1409,7 +1409,7 @@ pub fn register(registry: &mut crate::core::Registry) -> Result<()> {
 /// # Errors
 ///
 /// [`Error::Config`] if the class is already bound.
-pub fn bind(bindings: &mut crate::machine::Bindings) -> Result<()> {
+pub fn bind(bindings: &mut rsemu_core::machine::Bindings) -> Result<()> {
     bindings.bind(CLASS_NAME, |props| Ok(Arc::new(DiskDevice::new(props)?)))
 }
 

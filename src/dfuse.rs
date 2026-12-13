@@ -10,7 +10,7 @@
 //! to write).
 //!
 //! That is a shape no media slot can express.
-//! [`Media`](crate::core::props::Media) is `{name, bytes}`, `MediaTable` binds
+//! [`Media`](rsemu_core::props::Media) is `{name, bytes}`, `MediaTable` binds
 //! one flat blob per slot, and no address travels with it. So the piece that
 //! understands the container is a **device**, on the pattern `arm.loader`,
 //! `riscv.loader` and `x86.linuxboot` already set: it takes the media slot,
@@ -115,12 +115,12 @@ use alloc::string::{String, ToString};
 use alloc::sync::Arc;
 use alloc::vec::Vec;
 
-use crate::core::device::{Device, DeviceClass, PropertySpec, RealizeCtx, ResetKind};
-use crate::core::error::{BusError, Error, Result};
-use crate::core::props::{Props, ValueKind};
-use crate::core::space::{AddressSpace, MemAttrs, MemResult, RequesterId, SpaceView};
-use crate::core::sync::{LockRank, Mutex};
-use crate::machine::realize::{BindCtx, Instance};
+use rsemu_core::device::{Device, DeviceClass, PropertySpec, RealizeCtx, ResetKind};
+use rsemu_core::error::{BusError, Error, Result};
+use rsemu_core::machine::realize::{BindCtx, Instance};
+use rsemu_core::props::{Props, ValueKind};
+use rsemu_core::space::{AddressSpace, MemAttrs, MemResult, RequesterId, SpaceView};
+use rsemu_core::sync::{LockRank, Mutex};
 
 /// The class name a machine description writes.
 pub const CLASS_NAME: &str = "dfu.loader";
@@ -829,7 +829,7 @@ impl Loader {
     /// region refuses a burst.
     ///
     /// An image region is not always memory. `st.flash`'s programming window is
-    /// [`AccessConstraints::IO`](crate::core::space::AccessConstraints::IO) —
+    /// [`AccessConstraints::IO`](rsemu_core::space::AccessConstraints::IO) —
     /// any width up to a double word, but **no bursts**, because a block copy
     /// into flash is not a transfer the part can perform and the dispatcher
     /// refuses it rather than hand the controller a 4 KiB "register write". So
@@ -1015,7 +1015,7 @@ impl Instance for Loader {
 /// # Errors
 ///
 /// [`Error::Config`] if the class is already bound.
-pub fn bind(bindings: &mut crate::machine::Bindings) -> Result<()> {
+pub fn bind(bindings: &mut rsemu_core::machine::Bindings) -> Result<()> {
     bindings.bind(CLASS_NAME, |props| Ok(Arc::new(Loader::new(props)?)))
 }
 
@@ -1024,14 +1024,14 @@ pub fn bind(bindings: &mut crate::machine::Bindings) -> Result<()> {
 /// # Errors
 ///
 /// [`Error::Config`] if something already claimed the name.
-pub fn register(registry: &mut crate::core::Registry) -> Result<()> {
+pub fn register(registry: &mut rsemu_core::Registry) -> Result<()> {
     registry.add(&CLASS)
 }
 
 /// What the validator should know about `dfu.loader`.
 #[must_use]
-pub fn schema() -> crate::machine::validate::ClassSchema {
-    use crate::machine::validate::{ClassSchema, PropSchema};
+pub fn schema() -> rsemu_core::machine::validate::ClassSchema {
+    use rsemu_core::machine::validate::{ClassSchema, PropSchema};
     ClassSchema::new(CLASS_NAME)
         .prop(PropSchema::new("image", ValueKind::Media).required())
         .prop(PropSchema::new("space", ValueKind::Str))

@@ -1,11 +1,11 @@
 //! `mmc.emmc`: identification, `EXT_CSD`, `SWITCH`, partitions, transfers.
 
 use super::*;
-use crate::core::props::Value;
-use crate::core::state::{MachineShape, Migrations, StateReader, StateWriter};
-use crate::dev::sd::card::{Data, Phase, Reply, SWITCH_ERROR};
+use crate::sd::card::{Data, Phase, Reply, SWITCH_ERROR};
 use alloc::vec;
 use alloc::vec::Vec;
+use rsemu_core::props::Value;
+use rsemu_core::state::{MachineShape, Migrations, StateReader, StateWriter};
 
 const MIB8: u64 = 8 * 1024 * 1024;
 

@@ -5,7 +5,7 @@
 //! Everything else in this tree that moves bytes for a guest is either
 //! programmed I/O — the guest reads a data port a word at a time, as
 //! `dev::ata` does — or third-party DMA, where a separate
-//! controller ([`pc::dma`](crate::dev::pc::dma)) does the moving. An NVMe
+//! controller ([`pc::dma`](https://github.com/rsemu/rsemu-dev-pc/blob/master/src/dma.rs)) does the moving. An NVMe
 //! controller is neither. It is a **bus master**: the driver builds a
 //! submission queue, a completion queue and a list of Physical Region Pages in
 //! its *own* memory, writes one 32-bit doorbell, and the controller reads all
@@ -48,7 +48,7 @@
 //!
 //! # The namespace is a `Medium`
 //!
-//! The bytes come from [`dev::medium::Medium`](crate::dev::medium::Medium), the same
+//! The bytes come from [`dev::medium::Medium`](rsemu_core::dev::medium::Medium), the same
 //! seam an ATA drive's platter uses, so `--drive nvme0=disk.qcow2` works here
 //! for exactly the reason it works there and **no image format is parsed in
 //! this module** (`ROADMAP.md` §7.1). A `no_std` build gets a
@@ -92,17 +92,17 @@ use alloc::boxed::Box;
 use alloc::string::{String, ToString};
 use alloc::sync::Arc;
 
-use crate::bus::pci::{Bar, BarSpaces, Bars, Bdf, ConfigSpace, PciBus, PciFunction, buses, config};
-use crate::core::device::{Device, DeviceClass, PropertySpec, RealizeCtx, ResetKind};
-use crate::core::error::{Error, Result};
-use crate::core::props::{Props, ValueKind};
-use crate::core::space::{AddressSpace, MemAttrs, Perms, RamStore, Region, RegionRef};
-use crate::core::state::{ChunkReader, ChunkWriter, Sink, Source};
-use crate::core::sync::{LockRank, Mutex};
-use crate::core::wire::WireSource;
-use crate::dev::medium::{self, Medium, Snapshot};
-use crate::machine::realize::{BindCtx, Instance};
-use crate::machine::validate::ClassSchema;
+use rsemu_bus::pci::{Bar, BarSpaces, Bars, Bdf, ConfigSpace, PciBus, PciFunction, buses, config};
+use rsemu_core::dev::medium::{self, Medium, Snapshot};
+use rsemu_core::device::{Device, DeviceClass, PropertySpec, RealizeCtx, ResetKind};
+use rsemu_core::error::{Error, Result};
+use rsemu_core::machine::realize::{BindCtx, Instance};
+use rsemu_core::machine::validate::ClassSchema;
+use rsemu_core::props::{Props, ValueKind};
+use rsemu_core::space::{AddressSpace, MemAttrs, Perms, RamStore, Region, RegionRef};
+use rsemu_core::state::{ChunkReader, ChunkWriter, Sink, Source};
+use rsemu_core::sync::{LockRank, Mutex};
+use rsemu_core::wire::WireSource;
 
 /// The class name a machine description writes.
 pub const CLASS_NAME: &str = "nvme.controller";
@@ -124,7 +124,7 @@ pub mod pin {
     /// collects the net and leaves this unwired, and a board without one — the
     /// `nvme-mini` case, and every embedded design with a single device on the
     /// bus — wires it straight to an interrupt controller. See
-    /// [`Intx`](crate::bus::pci::Intx).
+    /// [`Intx`](rsemu_bus::pci::Intx).
     pub const IRQ: &str = "irq";
 }
 
@@ -161,7 +161,7 @@ const PROGIF_NVME: u8 = 0x02;
 ///
 /// Separate from [`Nvme`] because a [`PciFunction`] has to be reachable as an
 /// `Arc<dyn PciFunction>` while [`Device::realize`] only ever has `&self` — the
-/// same shape [`pc::vgapci`](crate::dev::pc::vgapci) uses for the same reason.
+/// same shape [`pc::vgapci`](rsemu_dev_pc::vgapci) uses for the same reason.
 struct Function {
     /// The 256 bytes that are not base address registers. At
     /// [`LockRank::DEVICE`], released before anything outward — including
@@ -331,7 +331,7 @@ impl Nvme {
     ///
     /// Allocation and validation only. The fabric handle and the media slot are
     /// acquired here because acquiring a host object *is* allocation
-    /// ([`core::hosts`](crate::core::hosts)), and nothing is announced onto the
+    /// ([`core::hosts`](rsemu_core::hosts)), and nothing is announced onto the
     /// bus until [`realize`](Device::realize).
     ///
     /// # Where the bytes come from
@@ -353,11 +353,11 @@ impl Nvme {
     pub fn new(props: &Props) -> Result<Nvme> {
         let mut r = props.reader();
         let bus_name = r.or_str("bus", "pci0")?.to_string();
-        let device_no = r.or_range("device", 4u64, 0..=u64::from(crate::bus::pci::MAX_DEVICE))?;
+        let device_no = r.or_range("device", 4u64, 0..=u64::from(rsemu_bus::pci::MAX_DEVICE))?;
         let function_no = r.or_range(
             "function",
             0u64,
-            0..=u64::from(crate::bus::pci::MAX_FUNCTION),
+            0..=u64::from(rsemu_bus::pci::MAX_FUNCTION),
         )?;
         let vendor = r.or_range("vendor-id", 0x1234u64, 0..=0xffff)?;
         let device = r.or_range("device-id", 0x1122u64, 0..=0xffff)?;
@@ -374,8 +374,8 @@ impl Nvme {
             text => Some(parse_uuid(text)?),
         };
         let media = r.optional_media("image")?;
-        let slot = media.map(crate::core::props::Media::name);
-        let image = media.map(crate::core::props::Media::to_bytes);
+        let slot = media.map(rsemu_core::props::Media::name);
+        let image = media.map(rsemu_core::props::Media::to_bytes);
         r.finish()?;
 
         if !block.is_power_of_two() {
@@ -478,7 +478,7 @@ impl Nvme {
         let region: RegionRef = Arc::new(Region::io(
             "nvme.regs",
             REGISTER_LEN,
-            Arc::clone(&ctrl) as Arc<dyn crate::core::space::MemOps>,
+            Arc::clone(&ctrl) as Arc<dyn rsemu_core::space::MemOps>,
         ));
         // NVMe §2.1.10: the register block is `MLBAR`/`MUBAR`, a 64-bit
         // non-prefetchable memory window at BAR0. 64-bit because that is what
@@ -544,7 +544,7 @@ impl Nvme {
     pub fn attach_space(
         &self,
         space: &Arc<AddressSpace>,
-        requester: crate::core::space::RequesterId,
+        requester: rsemu_core::space::RequesterId,
     ) -> Result<()> {
         self.ctrl.attach_space(space, requester);
         self.regs
@@ -732,7 +732,7 @@ impl Device for Nvme {
     fn save(&self, w: &mut ChunkWriter<'_>) -> Result<()> {
         // The namespace first, on the terms the medium itself sets — the same
         // three policies an ATA drive's platter offers, and for the same
-        // reasons ([`Snapshot`](crate::dev::medium::Snapshot)). A `RamStore`
+        // reasons ([`Snapshot`](rsemu_core::dev::medium::Snapshot)). A `RamStore`
         // captures; a `dev::blk::Image` records which image it is and flushes
         // it, so what is on disk matches the moment the snapshot was taken.
         let ns = self.ctrl.namespace();
@@ -846,7 +846,7 @@ impl Instance for Nvme {
 /// # Errors
 ///
 /// [`Error::Config`] if the name is claimed.
-pub fn register(registry: &mut crate::core::Registry) -> Result<()> {
+pub fn register(registry: &mut rsemu_core::Registry) -> Result<()> {
     registry.add(&CLASS)
 }
 
@@ -855,23 +855,23 @@ pub fn register(registry: &mut crate::core::Registry) -> Result<()> {
 /// # Errors
 ///
 /// [`Error::Config`] if the class is bound twice.
-pub fn bind(bindings: &mut crate::machine::Bindings) -> Result<()> {
+pub fn bind(bindings: &mut rsemu_core::machine::Bindings) -> Result<()> {
     bindings.bind(CLASS_NAME, |props| Ok(Arc::new(Nvme::new(props)?)))
 }
 
 /// What the validator should know about `nvme.controller`.
 #[must_use]
 pub fn schema() -> ClassSchema {
-    use crate::machine::validate::{PortDir, PropSchema};
+    use rsemu_core::machine::validate::{PortDir, PropSchema};
     ClassSchema::new(CLASS_NAME)
         .prop(PropSchema::new("bus", ValueKind::Str))
         .prop(
             PropSchema::new("device", ValueKind::Uint)
-                .range(0, u64::from(crate::bus::pci::MAX_DEVICE)),
+                .range(0, u64::from(rsemu_bus::pci::MAX_DEVICE)),
         )
         .prop(
             PropSchema::new("function", ValueKind::Uint)
-                .range(0, u64::from(crate::bus::pci::MAX_FUNCTION)),
+                .range(0, u64::from(rsemu_bus::pci::MAX_FUNCTION)),
         )
         .prop(PropSchema::new("vendor-id", ValueKind::Uint).range(0, 0xffff))
         .prop(PropSchema::new("device-id", ValueKind::Uint).range(0, 0xffff))

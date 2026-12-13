@@ -1,6 +1,6 @@
 use super::*;
-use crate::core::space::{RamStore, Region};
-use crate::core::value::Width;
+use rsemu_core::space::{RamStore, Region};
+use rsemu_core::value::Width;
 
 /// A file with one named target and whatever elements are asked for.
 fn one_target(elements: &[(u32, &[u8])]) -> Vec<u8> {
@@ -281,7 +281,7 @@ fn an_unnamed_target_parses_and_says_so() {
 #[test]
 fn an_empty_media_slot_loads_nothing_and_is_not_an_error() {
     let loader = Loader::new(
-        &Props::new().with("image", crate::core::props::Media::new("firmware", &[][..])),
+        &Props::new().with("image", rsemu_core::props::Media::new("firmware", &[][..])),
     )
     .expect("an unbound slot is empty, not wrong");
     assert!(loader.is_empty());

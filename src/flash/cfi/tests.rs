@@ -1,8 +1,8 @@
 //! What a NOR part must refuse, and what a snapshot must carry.
 
 use super::*;
-use crate::core::props::Value;
-use crate::core::state::{MachineShape, Migrations, StateReader, StateWriter};
+use rsemu_core::props::Value;
+use rsemu_core::state::{MachineShape, Migrations, StateReader, StateWriter};
 
 /// Two x16 parts on a 32-bit bus, four 4 KiB blocks, powering up unlocked so a
 /// test that is not about locking does not have to unlock first.
@@ -502,7 +502,7 @@ fn a_size_is_required_and_the_geometry_has_to_be_possible() {
 
 #[test]
 fn an_image_is_copied_in_and_the_rest_stays_erased() {
-    let image = crate::core::props::Media::new("varstore", &b"\x01\x02\x03\x04"[..]);
+    let image = rsemu_core::props::Media::new("varstore", &b"\x01\x02\x03\x04"[..]);
     let cfi = Cfi::new(
         &Props::new()
             .with("size", Value::Size(0x2000))
@@ -608,10 +608,11 @@ fn the_class_publishes_one_window_and_a_schema_that_matches_it() {
 
 /// Build a bank whose media slot has `medium` installed under it.
 fn banked(medium: Arc<dyn Medium>, size: u64) -> Result<Cfi> {
-    use crate::core::hosts::HostObjects;
+    use rsemu_core::hosts::HostObjects;
 
     let hosts = Arc::new(HostObjects::new());
-    crate::dev::medium::install(&hosts, "flash1", medium).expect("nothing else claimed the slot");
+    rsemu_core::dev::medium::install(&hosts, "flash1", medium)
+        .expect("nothing else claimed the slot");
     Cfi::new(
         &Props::new()
             .with("size", Value::Size(size))
@@ -621,7 +622,7 @@ fn banked(medium: Arc<dyn Medium>, size: u64) -> Result<Cfi> {
             .with("locked", Value::Bool(false))
             .with(
                 "image",
-                Value::Media(crate::core::props::Media::new("flash1", Vec::new())),
+                Value::Media(rsemu_core::props::Media::new("flash1", Vec::new())),
             )
             .with_hosts(hosts),
     )

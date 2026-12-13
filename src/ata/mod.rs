@@ -6,7 +6,7 @@
 //! line between a drive and a host adapter falls and why it falls there; the
 //! short version is that "IDE" means the controller is *on the drive*, so what
 //! is left on the motherboard is address decode, and address decode is nearly
-//! all [`crate::dev::pc::ide`] contains.
+//! all [`rsemu_dev_pc::ide`](https://github.com/rsemu/rsemu-dev-pc/blob/master/src/ide.rs) contains.
 //!
 //! The falsifiable form of that claim, which is the point of stating it:
 //!
@@ -30,7 +30,7 @@
 //! running the identical busy/DRQ handshake in bulk.
 //!
 //! The falsifiable form of *that* claim: **delete [`disk::taskfile`] and
-//! [`crate::dev::pc::ide`] is unchanged**; delete `AtaDisk::command` and both
+//! [`rsemu_dev_pc::ide`](https://github.com/rsemu/rsemu-dev-pc/blob/master/src/ide.rs) is unchanged**; delete `AtaDisk::command` and both
 //! adapters stop working. `dev/ahci` is the second caller and it did not need a
 //! line of `pc/ide` to change.
 //!
@@ -42,7 +42,7 @@
 //!
 //! # Two command sets, one cable
 //!
-//! [`disk`] is a non-packet device and [`atapi`] is a packet one, and the two
+//! [`disk`] is a non-packet device and [`atapi`](https://docs.rs/rsemu-dev-storage/latest/rsemu_dev_storage/ata/atapi/) is a packet one, and the two
 //! share the cable and **nothing else**. What they share is [`AtaDevice`] —
 //! the six calls above, written down as a trait so that a [`bays::Bay`] is a
 //! cable position rather than a hard-disk holder. What they do not share is a
@@ -66,8 +66,8 @@
 //!
 //! A drive and its host adapter are separate objects in a machine description,
 //! and there is no `core::bus` yet, so they meet through [`bays`] — a named
-//! drive bay in the build's [`HostObjects`](crate::core::hosts::HostObjects),
-//! the same rendezvous pattern [`crate::dev::sd::slots`], `bus::spi::buses` and
+//! drive bay in the build's [`HostObjects`](rsemu_core::hosts::HostObjects),
+//! the same rendezvous pattern [`crate::sd::slots`](https://docs.rs/rsemu-dev-storage/latest/rsemu_dev_storage/sd/slots/), `bus::spi::buses` and
 //! `host::chardev::ports` use. Both ends name the same bay (`bay = "ata0"`), and
 //! whichever is constructed first creates it. An empty bay is an empty bay: the
 //! adapter finds nothing, the command block reads back as zero, and a driver
@@ -76,12 +76,12 @@
 //!
 //! # What the platter is
 //!
-//! [`dev::medium`](crate::dev::medium) is the seam between the protocol and the
+//! [`dev::medium`](rsemu_core::dev::medium) is the seam between the protocol and the
 //! storage, and it is not this module's: an NVMe namespace and a `virtio.blk`
 //! store their bytes behind the same trait, so it lives one level up under its
 //! own `dev-medium` feature. A drive built from a media slot gets a `RamStore`
 //! and costs its whole capacity in host memory; one whose slot a host filled
-//! with a [`Medium`](crate::dev::medium::Medium) gets that instead —
+//! with a [`Medium`](rsemu_core::dev::medium::Medium) gets that instead —
 //! `dev/blk` supplies a host file through `fstool`, so sparse raw, qcow2, DMG and
 //! LUKS images all work and nothing above [`AtaDisk`]'s five methods changes.
 //! **Both paths are supported**: the media slot is what keeps this device
@@ -113,7 +113,7 @@ pub use disk::{Address, AtaDisk, Geometry, Identity, Position, Reg};
 /// The ribbon cable, as a trait. `disk`'s module documentation argues that the
 /// honest seam between a drive and a host adapter is the cable, and lists the
 /// six calls it carries; this is that list, and it exists because there is now
-/// more than one kind of thing on the far end of it. A [`crate::dev::pc::ide`]
+/// more than one kind of thing on the far end of it. A [`rsemu_dev_pc::ide`](https://github.com/rsemu/rsemu-dev-pc/blob/master/src/ide.rs)
 /// channel drives an `ata.disk` and an `ata.cdrom` through the same code
 /// because on a real board it drives them through the same eight ports.
 ///
@@ -187,10 +187,10 @@ pub mod bays {
 
     use super::disk::AtaDisk;
     use super::{AtaDevice, TaskfileDevice};
-    use crate::core::error::Result;
-    use crate::core::hosts::{HostKind, HostObjects};
-    use crate::core::props::Props;
-    use crate::core::sync::{LockRank, Mutex};
+    use rsemu_core::error::Result;
+    use rsemu_core::hosts::{HostKind, HostObjects};
+    use rsemu_core::props::Props;
+    use rsemu_core::sync::{LockRank, Mutex};
 
     /// The kind a drive bay is filed under in a build's [`HostObjects`].
     pub const KIND: HostKind = HostKind::rendezvous("ata-bay");
@@ -208,7 +208,7 @@ pub mod bays {
     ///         → the adapter's interrupt wire (LEAF)
     /// ```
     ///
-    /// A distinct number from [`crate::dev::sd::slots::SLOT_RANK`], which costs
+    /// A distinct number from [`crate::sd::slots::SLOT_RANK`](https://docs.rs/rsemu-dev-storage/latest/rsemu_dev_storage/sd/slots/constant.SLOT_RANK.html), which costs
     /// nothing: no machine holds both at once, and picking a distinct number
     /// means a board that someday does gets a deterministic order rather than a
     /// deadlock.
@@ -323,7 +323,7 @@ pub mod bays {
     ///
     /// # Errors
     ///
-    /// [`crate::core::Error::Config`] if another kind of host object is already open
+    /// [`rsemu_core::Error::Config`] if another kind of host object is already open
     /// under that name, which is a collision between two host modules rather
     /// than anything a machine file can cause.
     pub fn open(hosts: &HostObjects, name: &str) -> Result<Arc<Bay>> {
@@ -369,8 +369,8 @@ pub mod bays {
 ///
 /// # Errors
 ///
-/// [`crate::core::Error::Config`] if something already claimed one of the names.
-pub fn register(registry: &mut crate::core::Registry) -> crate::core::error::Result<()> {
+/// [`rsemu_core::Error::Config`] if something already claimed one of the names.
+pub fn register(registry: &mut rsemu_core::Registry) -> rsemu_core::error::Result<()> {
     disk::register(registry)?;
     #[cfg(feature = "dev-ata-atapi")]
     atapi::register(registry)?;
@@ -381,8 +381,8 @@ pub fn register(registry: &mut crate::core::Registry) -> crate::core::error::Res
 ///
 /// # Errors
 ///
-/// [`crate::core::Error::Config`] if a class is already bound.
-pub fn bind(bindings: &mut crate::machine::Bindings) -> crate::core::error::Result<()> {
+/// [`rsemu_core::Error::Config`] if a class is already bound.
+pub fn bind(bindings: &mut rsemu_core::machine::Bindings) -> rsemu_core::error::Result<()> {
     disk::bind(bindings)?;
     #[cfg(feature = "dev-ata-atapi")]
     atapi::bind(bindings)?;
@@ -391,7 +391,7 @@ pub fn bind(bindings: &mut crate::machine::Bindings) -> crate::core::error::Resu
 
 /// What the validator should know about the `ata` classes.
 #[must_use]
-pub fn schemas() -> alloc::vec::Vec<crate::machine::validate::ClassSchema> {
+pub fn schemas() -> alloc::vec::Vec<rsemu_core::machine::validate::ClassSchema> {
     #[allow(unused_mut)]
     let mut out = alloc::vec![disk::schema()];
     #[cfg(feature = "dev-ata-atapi")]

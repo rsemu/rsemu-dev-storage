@@ -11,10 +11,10 @@ use std::path::{Path, PathBuf};
 
 use fstool::block::{BlockDevice, CreateOpts, FileBackend, Qcow2Backend};
 
-use crate::core::error::{BusError, Result};
-use crate::core::space::MemResult;
-use crate::core::sync::{LockRank, Mutex};
-use crate::dev::medium::{Medium, Snapshot};
+use rsemu_core::dev::medium::{Medium, Snapshot};
+use rsemu_core::error::{BusError, Result};
+use rsemu_core::space::MemResult;
+use rsemu_core::sync::{LockRank, Mutex};
 
 /// The unit an image's capacity has to be a whole number of.
 ///
@@ -181,7 +181,7 @@ impl Image {
     ///
     /// # Errors
     ///
-    /// [`Error::Config`](crate::core::error::Error::Config) if the file cannot
+    /// [`Error::Config`](rsemu_core::error::Error::Config) if the file cannot
     /// be opened, the format is one `fstool` refuses (an encrypted image with
     /// no passphrase, a qcow2 whose backing file is missing), the image is
     /// empty, or its capacity is not a whole number of 512-byte sectors — which
@@ -399,7 +399,7 @@ fn format_of(path: &Path) -> &'static str {
 ///
 /// # Errors
 ///
-/// [`Error::Config`](crate::core::error::Error::Config) if the file cannot be
+/// [`Error::Config`](rsemu_core::error::Error::Config) if the file cannot be
 /// created.
 pub fn create_raw(path: &Path, bytes: u64) -> Result<()> {
     FileBackend::create(path, bytes)

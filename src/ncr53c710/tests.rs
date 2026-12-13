@@ -13,14 +13,14 @@
 //! itself has none, and that grep is the falsifiable form of `dev/scsi`'s split.
 
 use super::*;
-use crate::core::props::{Media, Props, Value};
-use crate::core::space::{AddressSpace, RamStore, UnassignedPolicy};
-use crate::core::state::{MachineShape, Migrations, StateReader, StateWriter};
-use crate::core::sync::{AtomicU32, Ordering};
-use crate::core::wire::{Level, Wire, WireId, WireIdAllocator, WireSink, WireSource};
-use crate::dev::scsi::{DiskDevice, status};
+use crate::scsi::{DiskDevice, status};
 use alloc::vec;
 use alloc::vec::Vec;
+use rsemu_core::props::{Media, Props, Value};
+use rsemu_core::space::{AddressSpace, RamStore, UnassignedPolicy};
+use rsemu_core::state::{MachineShape, Migrations, StateReader, StateWriter};
+use rsemu_core::sync::{AtomicU32, Ordering};
+use rsemu_core::wire::{Level, Wire, WireId, WireIdAllocator, WireSink, WireSource};
 
 // ---------------------------------------------------------------------------
 // the rig
@@ -90,7 +90,7 @@ fn rig_with(order: Order) -> Rig {
     for (n, block) in image.chunks_mut(BLOCK).enumerate() {
         block.fill(n as u8);
     }
-    let hosts = Arc::new(crate::core::hosts::HostObjects::new());
+    let hosts = Arc::new(rsemu_core::hosts::HostObjects::new());
     let disk = DiskDevice::new(
         &Props::new()
             .with("image", Value::Media(Media::new("hd0", image)))

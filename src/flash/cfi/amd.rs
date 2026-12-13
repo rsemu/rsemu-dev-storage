@@ -63,9 +63,9 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 use super::{Array, Chip, Geometry, Mode, Pending, QUERY_REGIONS, config, log2};
-use crate::core::error::{Error, Result};
-use crate::core::props::{Media, Reader, Value};
-use crate::core::sync::Ordering;
+use rsemu_core::error::{Error, Result};
+use rsemu_core::props::{Media, Reader, Value};
+use rsemu_core::sync::Ordering;
 
 /// AMD's JEDEC manufacturer identifier (JEP106 bank 1, `0x01`), which Spansion
 /// parts report (S29JL064J autoselect table: "Manufacturer ID: 01h").

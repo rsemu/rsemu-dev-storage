@@ -2,8 +2,8 @@
 //! snapshot must carry.
 
 use super::*;
-use crate::core::props::Value;
-use crate::core::state::{MachineShape, Migrations, StateReader, StateWriter};
+use rsemu_core::props::Value;
+use rsemu_core::state::{MachineShape, Migrations, StateReader, StateWriter};
 
 /// The CID fields every test uses, so a register comparison is against a
 /// constant rather than against whatever the last test left behind.
@@ -838,7 +838,7 @@ fn a_reset_cycles_the_protocol_and_keeps_the_contents() {
 
 #[test]
 fn two_cards_cannot_share_one_slot() {
-    let hosts = alloc::sync::Arc::new(crate::core::hosts::HostObjects::new());
+    let hosts = alloc::sync::Arc::new(rsemu_core::hosts::HostObjects::new());
     let props = Props::new()
         .with("size", Value::Size(8 * 1024 * 1024))
         .with("slot", Value::Str(String::from("sdx")))
@@ -862,13 +862,8 @@ fn two_cards_cannot_share_one_slot() {
 // ---------------------------------------------------------------------------
 
 /// A card device in a named socket of a build we can look into afterwards.
-fn socketed(
-    capacity: u64,
-) -> (
-    CardDevice,
-    alloc::sync::Arc<crate::core::hosts::HostObjects>,
-) {
-    let hosts = alloc::sync::Arc::new(crate::core::hosts::HostObjects::new());
+fn socketed(capacity: u64) -> (CardDevice, alloc::sync::Arc<rsemu_core::hosts::HostObjects>) {
+    let hosts = alloc::sync::Arc::new(rsemu_core::hosts::HostObjects::new());
     let props = Props::new()
         .with("size", Value::Size(capacity))
         .with("high-capacity", Value::Bool(true))
@@ -878,7 +873,7 @@ fn socketed(
 }
 
 /// Whether a controller looking in socket `sd0` would find anything.
-fn occupied(hosts: &crate::core::hosts::HostObjects) -> bool {
+fn occupied(hosts: &rsemu_core::hosts::HostObjects) -> bool {
     super::super::slots::get(hosts, "sd0")
         .expect("no type collision")
         .expect("it was opened")
@@ -1005,7 +1000,7 @@ fn a_door_card_is_standard_capacity_up_to_a_gibibyte_and_high_past_it() {
 
 #[test]
 fn a_door_card_keeps_the_socket_cid_and_password() {
-    let hosts = alloc::sync::Arc::new(crate::core::hosts::HostObjects::new());
+    let hosts = alloc::sync::Arc::new(rsemu_core::hosts::HostObjects::new());
     let props = Props::new()
         .with("size", Value::Size(8 * 1024 * 1024))
         .with("serial", Value::Uint(0x55))
@@ -1136,19 +1131,19 @@ fn a_drive_card_snapshot_refers_to_its_medium_rather_than_copying_it() {
 #[derive(Debug)]
 struct Counted {
     store: RamStore,
-    flushes: crate::core::sync::AtomicU32,
+    flushes: rsemu_core::sync::AtomicU32,
 }
 
 impl Counted {
     fn new(bytes: u64) -> Arc<Counted> {
         Arc::new(Counted {
             store: RamStore::new(bytes),
-            flushes: crate::core::sync::AtomicU32::new(0),
+            flushes: rsemu_core::sync::AtomicU32::new(0),
         })
     }
 
     fn flushes(&self) -> u32 {
-        self.flushes.load(crate::core::sync::Ordering::Relaxed)
+        self.flushes.load(rsemu_core::sync::Ordering::Relaxed)
     }
 }
 
@@ -1157,17 +1152,17 @@ impl Medium for Counted {
         self.store.len()
     }
 
-    fn read_at(&self, offset: u64, dst: &mut [u8]) -> crate::core::space::MemResult {
+    fn read_at(&self, offset: u64, dst: &mut [u8]) -> rsemu_core::space::MemResult {
         self.store.read_at(offset, dst)
     }
 
-    fn write_at(&self, offset: u64, src: &[u8]) -> crate::core::space::MemResult {
+    fn write_at(&self, offset: u64, src: &[u8]) -> rsemu_core::space::MemResult {
         self.store.write_at(offset, src)
     }
 
-    fn flush(&self) -> crate::core::space::MemResult {
+    fn flush(&self) -> rsemu_core::space::MemResult {
         self.flushes
-            .fetch_add(1, crate::core::sync::Ordering::Relaxed);
+            .fetch_add(1, rsemu_core::sync::Ordering::Relaxed);
         Ok(())
     }
 
@@ -1182,7 +1177,7 @@ fn the_end_of_a_run_flushes_the_medium_behind_a_drive_card() {
     // `--drive` is a host image, and one that is never flushed is a qcow2
     // whose guest writes are not found again.
     let medium = Counted::new(HIGH_CAPACITY_UNIT);
-    let hosts = alloc::sync::Arc::new(crate::core::hosts::HostObjects::new());
+    let hosts = alloc::sync::Arc::new(rsemu_core::hosts::HostObjects::new());
     assert!(
         medium::install(&hosts, "card0", Arc::clone(&medium) as Arc<dyn Medium>).unwrap(),
         "the slot was empty"
@@ -1231,7 +1226,7 @@ fn a_card_the_run_supplied_is_flushed_and_swapped_rather_than_overwritten() {
     // written to: the new card is the new image.
     let medium = Counted::new(HIGH_CAPACITY_UNIT);
     medium.store.write_at(0, b"mine").unwrap();
-    let hosts = alloc::sync::Arc::new(crate::core::hosts::HostObjects::new());
+    let hosts = alloc::sync::Arc::new(rsemu_core::hosts::HostObjects::new());
     assert!(medium::install(&hosts, "card0", Arc::clone(&medium) as Arc<dyn Medium>).unwrap());
     let props = Props::new()
         .with("drive", Value::Str(String::from("card0")))
@@ -1281,16 +1276,16 @@ impl Medium for Stuck {
         self.0.len()
     }
 
-    fn read_at(&self, offset: u64, dst: &mut [u8]) -> crate::core::space::MemResult {
+    fn read_at(&self, offset: u64, dst: &mut [u8]) -> rsemu_core::space::MemResult {
         self.0.read_at(offset, dst)
     }
 
-    fn write_at(&self, offset: u64, src: &[u8]) -> crate::core::space::MemResult {
+    fn write_at(&self, offset: u64, src: &[u8]) -> rsemu_core::space::MemResult {
         self.0.write_at(offset, src)
     }
 
-    fn flush(&self) -> crate::core::space::MemResult {
-        Err(crate::core::error::BusError::Unassigned)
+    fn flush(&self) -> rsemu_core::space::MemResult {
+        Err(rsemu_core::error::BusError::Unassigned)
     }
 }
 

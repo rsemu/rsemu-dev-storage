@@ -1,12 +1,12 @@
 use super::*;
-use crate::core::space::RamStore;
-use crate::dev::ata::disk::{
+use crate::ata::disk::{
     CTL_SRST, ERR_ABRT, ERR_IDNF, Geometry, Identity, Medium, Position, Reg, ST_BSY, ST_DRDY,
     ST_ERR, cmd, default_geometry,
 };
 use alloc::sync::Arc;
 use alloc::vec;
 use alloc::vec::Vec;
+use rsemu_core::space::RamStore;
 
 const SECTORS: u64 = 128;
 const BYTES: u64 = SECTORS * SECTOR;

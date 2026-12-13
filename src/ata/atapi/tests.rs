@@ -15,7 +15,7 @@
 //!   buffer can read a 2048-byte block in four goes.
 
 use super::*;
-use crate::core::state::{MachineShape, Migrations, StateReader, StateWriter};
+use rsemu_core::state::{MachineShape, Migrations, StateReader, StateWriter};
 
 // ---------------------------------------------------------------------------
 // rigs
@@ -1075,7 +1075,7 @@ fn sense_of(cd: &AtapiDrive) -> (u8, u8, u8) {
 
 #[test]
 fn a_disc_goes_in_and_comes_out_and_the_drive_says_which() {
-    use crate::dev::medium::Removable;
+    use rsemu_core::dev::medium::Removable;
 
     let cd = empty();
     assert_eq!(cd.bays().len(), 1, "one tray");
@@ -1102,7 +1102,7 @@ fn a_disc_goes_in_and_comes_out_and_the_drive_says_which() {
 
 #[test]
 fn a_swap_raises_the_unit_attention_the_command_set_prescribes() {
-    use crate::dev::medium::Removable;
+    use rsemu_core::dev::medium::Removable;
 
     // SFF-8020i §9.3: a medium change is reported once, as UNIT ATTENTION
     // with additional sense 28h/00h, on the next command that is neither
@@ -1138,7 +1138,7 @@ fn a_swap_raises_the_unit_attention_the_command_set_prescribes() {
 
 #[test]
 fn an_eject_is_told_the_same_way_and_then_the_medium_is_not_present() {
-    use crate::dev::medium::Removable;
+    use rsemu_core::dev::medium::Removable;
 
     let cd = drive(8);
     clear_attention(&cd);
@@ -1172,7 +1172,7 @@ fn an_eject_is_told_the_same_way_and_then_the_medium_is_not_present() {
 
 #[test]
 fn a_snapshot_round_trips_with_a_disc_and_without_one() {
-    use crate::dev::medium::Removable;
+    use rsemu_core::dev::medium::Removable;
 
     // Present.
     let cd = drive(8);
@@ -1205,7 +1205,7 @@ fn a_snapshot_round_trips_with_a_disc_and_without_one() {
 
 #[test]
 fn looking_at_the_drive_does_not_consume_what_the_guest_has_not_read() {
-    use crate::dev::medium::Removable;
+    use rsemu_core::dev::medium::Removable;
 
     // `{:?}` is what the monitor's `device` command prints and `bays()` is
     // what its `media` command calls; neither may disturb the drive. The

@@ -1,8 +1,8 @@
 //! The AMD command set, against the S29JL064J datasheet's own tables.
 
 use super::super::*;
-use crate::core::props::{Media, Value};
-use crate::core::state::{MachineShape, Migrations, StateReader, StateWriter};
+use rsemu_core::props::{Media, Value};
+use rsemu_core::state::{MachineShape, Migrations, StateReader, StateWriter};
 
 const K: u64 = 1024;
 

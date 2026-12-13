@@ -33,7 +33,7 @@
 //! # Time, and how this part gets it
 //!
 //! [`SpiSlave::select`] carries no timestamp, and this part has no clock
-//! domain for exactly the reasons [`crate::dev::flash::spinor`] sets out: `SCK`
+//! domain for exactly the reasons [`crate::flash::spinor`] sets out: `SCK`
 //! is the *master's* clock, the on-die refresh oscillator is not a crystal any
 //! board wires, and a slave is reached from inside its controller's own
 //! catch-up, where arming a scheduler event is not available.
@@ -80,7 +80,7 @@
 //!
 //! # Time, again: a write lands where it is clocked
 //!
-//! Unlike [`crate::dev::flash::spinor`], there is no staging and no "the
+//! Unlike [`crate::flash::spinor`], there is no staging and no "the
 //! instruction is not executed" rule. This is RAM: a byte clocked into a write
 //! frame is in the array before the next one arrives, and a frame cut short by
 //! the chip select has written exactly the bytes that got there. That is the
@@ -113,19 +113,19 @@ use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::sync::Arc;
 
-use crate::bus::spi::{
+use rsemu_bus::spi::{
     BitOrder, ChipSelect, Format, Lines, MAX_CHIP_SELECTS, MemoryArray, Mode, SlavePins, SpiSlave,
     buses, pin as spi_pin,
 };
-use crate::core::device::{Device, DeviceClass, PropertySpec, RealizeCtx, ResetKind, SinkPin};
-use crate::core::error::{Error, Result};
-use crate::core::props::{Props, ValueKind};
-use crate::core::space::RamStore;
-use crate::core::state::{ChunkReader, ChunkWriter, Sink, Source};
-use crate::core::sync::{LockRank, Mutex};
-use crate::core::wire::{WireId, WireSource};
-use crate::machine::realize::Instance;
-use crate::machine::validate::{ClassSchema, PortDir, PropSchema};
+use rsemu_core::device::{Device, DeviceClass, PropertySpec, RealizeCtx, ResetKind, SinkPin};
+use rsemu_core::error::{Error, Result};
+use rsemu_core::machine::realize::Instance;
+use rsemu_core::machine::validate::{ClassSchema, PortDir, PropSchema};
+use rsemu_core::props::{Props, ValueKind};
+use rsemu_core::space::RamStore;
+use rsemu_core::state::{ChunkReader, ChunkWriter, Sink, Source};
+use rsemu_core::sync::{LockRank, Mutex};
+use rsemu_core::wire::{WireId, WireSource};
 
 /// The class name a machine description writes.
 pub const CLASS_NAME: &str = "psram.qspi";
@@ -758,7 +758,7 @@ impl SpiSlave for Shared {
 
     /// Yes: the part's whole state is its array and its command decoder,
     /// moved by the order of the bits and by nothing timed, and its one
-    /// output is MISO (`crate::bus::spi`, *Frame-level delivery*).
+    /// output is MISO (`rsemu_bus::spi`, *Frame-level delivery*).
     fn frame_level(&self) -> bool {
         true
     }
@@ -938,7 +938,7 @@ impl Psram {
     }
 
     /// This part as a bus slave, for a test or an embedder that wires its own
-    /// [`SpiBus`](crate::bus::spi::SpiBus).
+    /// [`SpiBus`](rsemu_bus::spi::SpiBus).
     #[must_use]
     pub fn slave(&self) -> Arc<dyn SpiSlave> {
         Arc::clone(&self.shared) as Arc<dyn SpiSlave>
@@ -1231,7 +1231,7 @@ pub static CLASS: DeviceClass = DeviceClass {
 /// # Errors
 ///
 /// [`Error::Config`] if something already claimed the name.
-pub fn register(registry: &mut crate::core::Registry) -> Result<()> {
+pub fn register(registry: &mut rsemu_core::Registry) -> Result<()> {
     registry.add(&CLASS)
 }
 
@@ -1240,7 +1240,7 @@ pub fn register(registry: &mut crate::core::Registry) -> Result<()> {
 /// # Errors
 ///
 /// [`Error::Config`] if the class is already bound.
-pub fn bind(bindings: &mut crate::machine::Bindings) -> Result<()> {
+pub fn bind(bindings: &mut rsemu_core::machine::Bindings) -> Result<()> {
     bindings.bind(CLASS_NAME, |props| Ok(Arc::new(Psram::new(props)?)))
 }
 

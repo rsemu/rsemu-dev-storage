@@ -1,7 +1,7 @@
 //! The host bus adapter: the register file, the ports, the command list, the
 //! received-FIS area and the PRDT walker.
 //!
-//! Split from [`super`] the way [`Controller`](crate::dev::nvme::Controller) is
+//! Split from [`super`] the way [`Controller`](https://docs.rs/rsemu-dev-storage/latest/rsemu_dev_storage/nvme/ctrl/struct.Controller.html) is
 //! split from its PCI function: everything here is AHCI and Serial ATA, and
 //! nothing here is PCI. The transport contributes four things and all four
 //! arrive through setters — the address space this adapter masters, its
@@ -41,7 +41,7 @@
 //! Not a single ATA opcode appears in this file, and not a single SCSI one. A
 //! command reaches the device as a [`Taskfile`] — six named fields — and comes
 //! back as [`Registers`]; the decode, the addressing, the media access and the
-//! busy/DRQ handshake are all [`crate::dev::ata`]'s, shared byte for byte with
+//! busy/DRQ handshake are all [`crate::ata`]'s, shared byte for byte with
 //! the AT's IDE channel. What this file contributes is the *transport*: a FIS
 //! is a byte layout, a PRD is a byte layout, and byte layouts belong to the
 //! adapter that receives them, exactly as a port number belongs to the adapter
@@ -110,8 +110,8 @@
 //! The PRDT is guest memory and guest memory is an address space that also
 //! contains this adapter's own ABAR. A driver can therefore aim a data block at
 //! `PxCI`, and the write handler is re-entered from inside itself. The answer
-//! is the one [`Wire`](crate::core::wire::Wire) and
-//! [`nvme`](crate::dev::nvme) both give: **the work is iterative, not
+//! is the one [`Wire`](rsemu_core::wire::Wire) and
+//! [`nvme`](https://docs.rs/rsemu-dev-storage/latest/rsemu_dev_storage/nvme/) both give: **the work is iterative, not
 //! recursive**. A re-entrant write to `PxCI` records the bits and returns; the
 //! outermost [`Hba::run`] re-reads every port's `PxCI` after each command and
 //! picks the new work up. Recursion depth is one, whatever the guest builds.
@@ -134,7 +134,7 @@
 //!
 //! A command completes inside the `PxCI` write that issued it, so this is an
 //! adapter with zero service time — the same choice
-//! [`nvme`](crate::dev::nvme) makes and for the same two reasons: no host I/O
+//! [`nvme`](https://docs.rs/rsemu-dev-storage/latest/rsemu_dev_storage/nvme/) makes and for the same two reasons: no host I/O
 //! latency reaches the guest's timeline, and there is no in-flight state to
 //! snapshot, because everything that outlives a command is in guest memory.
 //!
@@ -179,7 +179,7 @@
 //!   (`PxIS.PSS`, `PxIS.DHRS`), §5.3.8/§5.3.9 (the D2H and PIO Setup receive
 //!   states) and §5.6.3 (the PIO read and write flows).
 //! * T13's ATA/ATAPI-6 for the command block itself, through
-//!   [`crate::dev::ata`].
+//!   [`crate::ata`].
 //!
 //! **No emulator source was consulted and no operating system's AHCI or libata
 //! driver was opened** (`CLAUDE.md`, provenance).
@@ -189,18 +189,18 @@ use alloc::string::String;
 use alloc::sync::{Arc, Weak};
 use alloc::vec::Vec;
 
-use crate::bus::pci::{Intx, IntxPin};
-use crate::core::error::{BusError, Result};
-use crate::core::space::{
+use crate::ata::bays::Bay;
+use crate::ata::disk::{CTL_SRST, ST_BSY, ST_DRQ, ST_ERR};
+use crate::ata::{Phase, Registers, Taskfile, TaskfileDevice};
+use rsemu_bus::pci::{Intx, IntxPin};
+use rsemu_core::error::{BusError, Result};
+use rsemu_core::space::{
     AccessConstraints, AddressSpace, MemAttrs, MemOps, MemResult, RequesterId,
 };
-use crate::core::state::{Sink, Source};
-use crate::core::sync::{AtomicBool, AtomicU32, LockRank, Mutex, Ordering};
-use crate::core::value::{Endian, Width};
-use crate::core::wire::{Level, WireSource};
-use crate::dev::ata::bays::Bay;
-use crate::dev::ata::disk::{CTL_SRST, ST_BSY, ST_DRQ, ST_ERR};
-use crate::dev::ata::{Phase, Registers, Taskfile, TaskfileDevice};
+use rsemu_core::state::{Sink, Source};
+use rsemu_core::sync::{AtomicBool, AtomicU32, LockRank, Mutex, Ordering};
+use rsemu_core::value::{Endian, Width};
+use rsemu_core::wire::{Level, WireSource};
 
 // ---------------------------------------------------------------------------
 // shape
@@ -208,7 +208,7 @@ use crate::dev::ata::{Phase, Registers, Taskfile, TaskfileDevice};
 
 /// Where this adapter's state lock sits in the ranked order.
 ///
-/// Beside [`crate::dev::nvme::NVME_RANK`] and for the same reasons: below
+/// Beside [`crate::nvme::NVME_RANK`](https://docs.rs/rsemu-dev-storage/latest/rsemu_dev_storage/nvme/ctrl/constant.NVME_RANK.html) and for the same reasons: below
 /// [`LockRank::DEVICE`] so a PCI configuration cycle's lock is taken and
 /// released before it, and above [`LockRank::WIRE`] so the interrupt output is
 /// driven after it is released. A distinct number from NVMe's because a board
@@ -748,7 +748,7 @@ impl Hba {
     /// The device on port `index`, with the bay lock released before anything
     /// outward happens.
     ///
-    /// [`Bay::taskfile`](crate::dev::ata::bays::Bay::taskfile) and not
+    /// [`Bay::taskfile`](crate::ata::bays::Bay::taskfile) and not
     /// `Bay::drive`: a Serial ATA port carries a packet device as readily as a
     /// hard disk, and `Bay::drive` means "the hard disk, if what is in the bay
     /// is one" — which made a CD-ROM in a SATA bay read as an empty port.
@@ -2000,14 +2000,14 @@ impl Hba {
     ///
     /// # Errors
     ///
-    /// [`crate::core::Error::State`] if the chunk describes an adapter with a
+    /// [`rsemu_core::Error::State`] if the chunk describes an adapter with a
     /// different number of ports, and whatever the source refuses.
     pub fn load<'a, S: Source<'a> + ?Sized>(&self, r: &mut S) -> Result<()> {
         let ghc = r.read_u32()?;
         let is = r.read_u32()?;
         let count = r.read_u64()?;
         if count != self.ports.len() as u64 {
-            return Err(crate::core::error::Error::State(alloc::format!(
+            return Err(rsemu_core::error::Error::State(alloc::format!(
                 "the snapshot has {count} port(s) and this adapter has {}",
                 self.ports.len()
             )));

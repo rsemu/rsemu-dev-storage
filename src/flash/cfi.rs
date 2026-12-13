@@ -104,18 +104,18 @@ use alloc::string::{String, ToString};
 use alloc::sync::Arc;
 use alloc::vec::Vec;
 
-use crate::core::device::{Device, DeviceClass, PropertySpec, RealizeCtx, ResetKind};
-use crate::core::error::{BusError, Error, Result};
-use crate::core::props::{Props, Value, ValueKind};
-use crate::core::space::{
+use rsemu_core::dev::medium::{self, Medium, Snapshot};
+use rsemu_core::device::{Device, DeviceClass, PropertySpec, RealizeCtx, ResetKind};
+use rsemu_core::error::{BusError, Error, Result};
+use rsemu_core::machine::realize::Instance;
+use rsemu_core::machine::validate::{ClassSchema, PropSchema};
+use rsemu_core::props::{Props, Value, ValueKind};
+use rsemu_core::space::{
     AccessConstraints, MemAttrs, MemOps, MemResult, RamStore, Region, RegionRef,
 };
-use crate::core::state::{ChunkReader, ChunkWriter, Sink, Source};
-use crate::core::sync::{AtomicBool, LockRank, Mutex, Ordering};
-use crate::core::value::{Endian, Width};
-use crate::dev::medium::{self, Medium, Snapshot};
-use crate::machine::realize::Instance;
-use crate::machine::validate::{ClassSchema, PropSchema};
+use rsemu_core::state::{ChunkReader, ChunkWriter, Sink, Source};
+use rsemu_core::sync::{AtomicBool, LockRank, Mutex, Ordering};
+use rsemu_core::value::{Endian, Width};
 
 pub mod amd;
 
@@ -589,7 +589,7 @@ impl Chip {
 /// The part (or parts) behind one address window: the contents, the per-device
 /// command state machines, and the CFI query table they answer with.
 ///
-/// This is what an [`AddressSpace`](crate::core::space::AddressSpace) dispatches
+/// This is what an [`AddressSpace`](rsemu_core::space::AddressSpace) dispatches
 /// to; [`Cfi`] is the device that owns it.
 pub struct Array {
     geom: Geometry,
@@ -602,7 +602,7 @@ pub struct Array {
     /// fetch is not a cost this device gets to impose.
     all_array: AtomicBool,
     /// Whether a program or an erase has changed the array since the contents
-    /// last reached a [`Medium`](crate::dev::medium::Medium).
+    /// last reached a [`Medium`](rsemu_core::dev::medium::Medium).
     ///
     /// A NOR part is storage, and storage that is never written back is a run
     /// whose guest kept nothing. This is what [`Cfi::flush`](Device::flush)
@@ -1515,8 +1515,8 @@ impl Cfi {
         let read_only = r.or("readonly", false)?;
         let power_up_locked = r.or("locked", !amd)?;
         let media = r.optional_media("image")?;
-        let slot = media.map(crate::core::props::Media::name);
-        let image = media.map(crate::core::props::Media::to_bytes);
+        let slot = media.map(rsemu_core::props::Media::name);
+        let image = media.map(rsemu_core::props::Media::to_bytes);
         let amd_props = amd::AmdProps::read(&mut r)?;
         r.finish()?;
         if !amd && let Some(name) = amd_props.first_given() {
@@ -1690,13 +1690,13 @@ impl Cfi {
 }
 
 #[cfg(feature = "dev-riscv")]
-impl crate::core::dt::riscv::DtSource for Array {
-    fn dt_spec(&self) -> crate::core::dt::riscv::NodeSpec {
+impl rsemu_core::dt::riscv::DtSource for Array {
+    fn dt_spec(&self) -> rsemu_core::dt::riscv::NodeSpec {
         // `cfi-flash` is the generic binding every CFI driver looks for, and
         // `bank-width` is how it learns the bus is wider than one part. The
         // address and size are supplied by the generator from the mapping, so
         // nothing here writes one down.
-        crate::core::dt::riscv::NodeSpec::peripheral("flash", &["cfi-flash"])
+        rsemu_core::dt::riscv::NodeSpec::peripheral("flash", &["cfi-flash"])
             .with_cells("bank-width", alloc::vec![self.geom.bus_width() as u32])
     }
 }
@@ -1858,11 +1858,11 @@ impl Device for Cfi {
         // when `RealizeCtx` carries the machine graph (`ROADMAP.md` §4.4) this
         // block goes away entirely.
         #[cfg(feature = "dev-riscv")]
-        crate::core::dt::riscv::publish(
+        rsemu_core::dt::riscv::publish(
             ctx.machine_objects(),
             &self.region,
             alloc::sync::Arc::downgrade(&self.array)
-                as alloc::sync::Weak<dyn crate::core::dt::riscv::DtSource>,
+                as alloc::sync::Weak<dyn rsemu_core::dt::riscv::DtSource>,
         )?;
         Ok(())
     }
@@ -1965,7 +1965,7 @@ impl Instance for Cfi {}
 /// # Errors
 ///
 /// [`Error::Config`] if something already claimed the name.
-pub fn register(registry: &mut crate::core::Registry) -> Result<()> {
+pub fn register(registry: &mut rsemu_core::Registry) -> Result<()> {
     registry.add(&CLASS)
 }
 
@@ -1974,7 +1974,7 @@ pub fn register(registry: &mut crate::core::Registry) -> Result<()> {
 /// # Errors
 ///
 /// [`Error::Config`] if the class is already bound.
-pub fn bind(bindings: &mut crate::machine::Bindings) -> Result<()> {
+pub fn bind(bindings: &mut rsemu_core::machine::Bindings) -> Result<()> {
     bindings.bind(CLASS_NAME, |props| Ok(Arc::new(Cfi::new(props)?)))
 }
 

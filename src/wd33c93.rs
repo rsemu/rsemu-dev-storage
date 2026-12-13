@@ -1,12 +1,12 @@
 //! Western Digital WD33C93A: a SCSI Bus Interface Controller.
 //!
 //! The initiator half of `dev/scsi`'s split. This file drives the phase
-//! sequence [`crate::dev::scsi`] defines and **contains no SCSI command
+//! sequence [`crate::scsi`] defines and **contains no SCSI command
 //! opcode** — no `INQUIRY`, no `READ(10)`, no sense key, no mode page. What a
 //! target does with a command descriptor block is the target's business; this
 //! chip counts its bytes and puts them on the wire.
 //!
-//! The falsifiable form is in [`crate::dev::scsi`]'s documentation: a grep of
+//! The falsifiable form is in [`crate::scsi`]'s documentation: a grep of
 //! this file's *code* for a command name finds nothing, and if it ever starts
 //! to, the split has rotted.
 //!
@@ -58,7 +58,7 @@
 //! * **Host and SCSI parity.** `PE` is never set, because no byte on this bus
 //!   was ever carried by a wire.
 //! * **Reselection.** The targets in this tree never disconnect, so nothing
-//!   reselects; see [`crate::dev::scsi`], which says so and says why.
+//!   reselects; see [`crate::scsi`], which says so and says why.
 //!
 //! # Sources
 //!
@@ -66,7 +66,7 @@
 //! application notes, November 1990 — §6.1 the register map, §6.2 every
 //! register bit by bit, §6.2.19 the interrupt status codes, §6.3 the two
 //! resets, §7 the commands. X3.131 for what the phases mean; see
-//! [`crate::dev::scsi`].
+//! [`crate::scsi`].
 //!
 //! **No emulator source of any licence was consulted** (`CLAUDE.md`,
 //! provenance).
@@ -81,19 +81,19 @@ use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::sync::Arc;
 
-use crate::core::device::{
+use crate::scsi::{self, Bus, Phase, Target, buses, cdb_len, message};
+use rsemu_core::device::{
     Device, DeviceClass, Export, ExportId, PropertySpec, RealizeCtx, ResetKind,
 };
-use crate::core::error::{BusError, Error, Result};
-use crate::core::props::{Props, ValueKind};
-use crate::core::space::{AccessConstraints, MemAttrs, MemOps, MemResult, Region, RegionRef};
-use crate::core::state::{ChunkReader, ChunkWriter, Sink, Source};
-use crate::core::sync::{LockRank, Mutex};
-use crate::core::value::{Endian, Width};
-use crate::core::wire::{Level, WireSource};
-use crate::dev::scsi::{self, Bus, Phase, Target, buses, cdb_len, message};
-use crate::machine::realize::Instance;
-use crate::machine::validate::{ClassSchema, PortDir, PropSchema};
+use rsemu_core::error::{BusError, Error, Result};
+use rsemu_core::machine::realize::Instance;
+use rsemu_core::machine::validate::{ClassSchema, PortDir, PropSchema};
+use rsemu_core::props::{Props, ValueKind};
+use rsemu_core::space::{AccessConstraints, MemAttrs, MemOps, MemResult, Region, RegionRef};
+use rsemu_core::state::{ChunkReader, ChunkWriter, Sink, Source};
+use rsemu_core::sync::{LockRank, Mutex};
+use rsemu_core::value::{Endian, Width};
+use rsemu_core::wire::{Level, WireSource};
 
 /// The class name a machine file writes.
 pub const CLASS_NAME: &str = "wd.33c93";
@@ -1774,7 +1774,7 @@ fn phase_from(code: u8) -> Result<Phase> {
 /// # Errors
 ///
 /// [`Error::Config`] if something already claimed the name.
-pub fn register(registry: &mut crate::core::Registry) -> Result<()> {
+pub fn register(registry: &mut rsemu_core::Registry) -> Result<()> {
     registry.add(&CLASS)
 }
 
@@ -1783,7 +1783,7 @@ pub fn register(registry: &mut crate::core::Registry) -> Result<()> {
 /// # Errors
 ///
 /// [`Error::Config`] if the class is already bound.
-pub fn bind(bindings: &mut crate::machine::Bindings) -> Result<()> {
+pub fn bind(bindings: &mut rsemu_core::machine::Bindings) -> Result<()> {
     bindings.bind(CLASS_NAME, |props| Ok(Arc::new(Wd33c93::new(props)?)))
 }
 

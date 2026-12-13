@@ -12,7 +12,7 @@
 //!   is the target's own business.
 //! * [`Bus`] is the cable itself: eight addresses, each either empty or
 //!   holding a target. It is a rendezvous, exactly like
-//!   [`dev::ata::bays`](crate::dev::ata::bays) — a controller and a target are
+//!   [`dev::ata::bays`](crate::ata::bays) — a controller and a target are
 //!   separate objects in a machine description and meet under a name
 //!   (`bus = "scsi0"`), whichever is constructed first creating it.
 //! * [`disk`] is a direct-access block device: the one target this feature
@@ -51,7 +51,7 @@
 //! ```
 //!
 //! and that sequence, phase for phase, is what
-//! [`Wd33c93`](crate::dev::wd33c93::Wd33c93) walks.
+//! [`Wd33c93`](crate::wd33c93::Wd33c93) walks.
 //!
 //! # Disconnection is not modelled
 //!
@@ -86,11 +86,11 @@ use alloc::string::String;
 use alloc::sync::Arc;
 use alloc::vec::Vec;
 
-use crate::core::error::Result;
-use crate::core::hosts::{HostKind, HostObjects};
-use crate::core::props::Props;
-use crate::core::state::{ChunkReader, ChunkWriter};
-use crate::core::sync::{LockRank, Mutex};
+use rsemu_core::error::Result;
+use rsemu_core::hosts::{HostKind, HostObjects};
+use rsemu_core::props::Props;
+use rsemu_core::state::{ChunkReader, ChunkWriter};
+use rsemu_core::sync::{LockRank, Mutex};
 
 /// How many addresses a narrow SCSI bus has (X3.131-1994 §5.1.3.2: one data
 /// line per device, eight on an 8-bit bus).
@@ -279,7 +279,7 @@ pub trait Target: Send + Sync + fmt::Debug {
     ///
     /// # Errors
     ///
-    /// [`crate::core::Error::State`] if the chunk does not describe this target.
+    /// [`rsemu_core::Error::State`] if the chunk does not describe this target.
     fn load(&self, r: &mut ChunkReader<'_>) -> Result<()>;
 }
 
@@ -300,7 +300,7 @@ pub trait Target: Send + Sync + fmt::Debug {
 ///         → the controller's interrupt wire (LEAF)
 /// ```
 ///
-/// A distinct number from [`crate::dev::ata::bays::BAY_RANK`] for the reason
+/// A distinct number from [`crate::ata::bays::BAY_RANK`] for the reason
 /// that one gives: no board holds both today, and distinct numbers mean a board
 /// that someday does gets a deterministic order rather than a deadlock.
 pub const BUS_RANK: LockRank = LockRank::new(0x4c60);
@@ -406,9 +406,9 @@ pub mod buses {
     use alloc::vec::Vec;
 
     use super::{Bus, KIND};
-    use crate::core::error::Result;
-    use crate::core::hosts::HostObjects;
-    use crate::core::props::Props;
+    use rsemu_core::error::Result;
+    use rsemu_core::hosts::HostObjects;
+    use rsemu_core::props::Props;
 
     /// The bus `name` refers to in `hosts`, creating it on first mention.
     ///
@@ -416,7 +416,7 @@ pub mod buses {
     ///
     /// # Errors
     ///
-    /// [`crate::core::Error::Config`] if another kind of host object already holds
+    /// [`rsemu_core::Error::Config`] if another kind of host object already holds
     /// that name.
     pub fn open(hosts: &HostObjects, name: &str) -> Result<Arc<Bus>> {
         hosts.open(KIND, name, Bus::new)
@@ -487,8 +487,8 @@ pub fn names(hosts: &HostObjects) -> Vec<String> {
 ///
 /// # Errors
 ///
-/// [`crate::core::Error::Config`] if something already claimed one of the names.
-pub fn register(registry: &mut crate::core::Registry) -> Result<()> {
+/// [`rsemu_core::Error::Config`] if something already claimed one of the names.
+pub fn register(registry: &mut rsemu_core::Registry) -> Result<()> {
     disk::register(registry)
 }
 
@@ -496,14 +496,14 @@ pub fn register(registry: &mut crate::core::Registry) -> Result<()> {
 ///
 /// # Errors
 ///
-/// [`crate::core::Error::Config`] if a class is already bound.
-pub fn bind(bindings: &mut crate::machine::Bindings) -> Result<()> {
+/// [`rsemu_core::Error::Config`] if a class is already bound.
+pub fn bind(bindings: &mut rsemu_core::machine::Bindings) -> Result<()> {
     disk::bind(bindings)
 }
 
 /// What the validator should know about the `scsi` classes.
 #[must_use]
-pub fn schemas() -> Vec<crate::machine::validate::ClassSchema> {
+pub fn schemas() -> Vec<rsemu_core::machine::validate::ClassSchema> {
     alloc::vec![disk::schema()]
 }
 

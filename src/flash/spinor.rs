@@ -35,9 +35,9 @@
 //! # This is an [`SpiSlave`], not a bus device
 //!
 //! It has no memory-mapped region of its own. It answers whatever clocks it —
-//! the generic [`spi.controller`](crate::bus::spi::controller), an
-//! [`stm32.spi`](crate::dev::stm32::spi), an
-//! [`stm32.octospi`](crate::dev::stm32::octospi) in either of its modes, or a
+//! the generic [`spi.controller`](rsemu_bus::spi::controller), an
+//! [`stm32.spi`](https://github.com/rsemu/rsemu-dev-stm32/blob/master/src/spi.rs), an
+//! [`stm32.octospi`](https://github.com/rsemu/rsemu-dev-stm32/blob/master/src/octospi.rs) in either of its modes, or a
 //! guest bit-banging GPIO pins — because [`SlavePins`] gives the word-level
 //! model its bit-level front end for free (`docs/buses/low-speed.md`).
 //!
@@ -199,20 +199,20 @@ use alloc::string::{String, ToString};
 use alloc::sync::Arc;
 use alloc::vec::Vec;
 
-use crate::bus::spi::{
+use rsemu_bus::spi::{
     BitOrder, ChipSelect, Format, Lines, MAX_CHIP_SELECTS, MemoryArray, Mode, SlavePins, SpiSlave,
     buses, pin as spi_pin,
 };
-use crate::core::device::{Device, DeviceClass, PropertySpec, RealizeCtx, ResetKind, SinkPin};
-use crate::core::error::{Error, Result};
-use crate::core::props::{Props, ValueKind};
-use crate::core::space::RamStore;
-use crate::core::state::{ChunkReader, ChunkWriter, Sink, Source};
-use crate::core::sync::{AtomicBool, LockRank, Mutex, Ordering};
-use crate::core::wire::{WireId, WireSource};
-use crate::dev::medium::{self, Medium, Snapshot};
-use crate::machine::realize::Instance;
-use crate::machine::validate::{ClassSchema, PortDir, PropSchema};
+use rsemu_core::dev::medium::{self, Medium, Snapshot};
+use rsemu_core::device::{Device, DeviceClass, PropertySpec, RealizeCtx, ResetKind, SinkPin};
+use rsemu_core::error::{Error, Result};
+use rsemu_core::machine::realize::Instance;
+use rsemu_core::machine::validate::{ClassSchema, PortDir, PropSchema};
+use rsemu_core::props::{Props, ValueKind};
+use rsemu_core::space::RamStore;
+use rsemu_core::state::{ChunkReader, ChunkWriter, Sink, Source};
+use rsemu_core::sync::{AtomicBool, LockRank, Mutex, Ordering};
+use rsemu_core::wire::{WireId, WireSource};
 
 /// The class name a machine description writes.
 pub const CLASS_NAME: &str = "flash.spinor";
@@ -916,7 +916,7 @@ struct Shared {
     write_protect: bool,
     /// Whose command set this is.
     family: Family,
-    /// Whether the part is on a named [`SpiBus`](crate::bus::spi::SpiBus) as
+    /// Whether the part is on a named [`SpiBus`](rsemu_bus::spi::SpiBus) as
     /// well as its pins: a transactional master or a mapper may then reach
     /// it there, and see it between a wired master's frames
     /// ([`SpiSlave::seen_only_through_master`]).
@@ -1490,7 +1490,7 @@ impl SpiSlave for Shared {
 
     /// Yes: the part's whole state is its array and its command decoder,
     /// moved by the order of the bits and by nothing timed, and its one
-    /// output is MISO (`crate::bus::spi`, *Frame-level delivery*).
+    /// output is MISO (`rsemu_bus::spi`, *Frame-level delivery*).
     fn frame_level(&self) -> bool {
         true
     }
@@ -1786,8 +1786,8 @@ impl SpiNor {
         let mut r = props.reader();
         let size = r.or_size("size", DEFAULT_SIZE)?;
         let media = r.optional_media("image")?;
-        let slot = media.map(crate::core::props::Media::name);
-        let image = media.map(crate::core::props::Media::to_bytes);
+        let slot = media.map(rsemu_core::props::Media::name);
+        let image = media.map(rsemu_core::props::Media::to_bytes);
         let bus_name = r.optional_str("bus")?.map(String::from);
         let cs = r.or_range("cs", 0u64, 0..=(MAX_CHIP_SELECTS as u64 - 1))?;
         let mode = r.or_range("mode", 0u64, 0..=3)?;
@@ -1945,7 +1945,7 @@ impl SpiNor {
     }
 
     /// This part as a bus slave, for a test or an embedder that wires its own
-    /// [`SpiBus`](crate::bus::spi::SpiBus).
+    /// [`SpiBus`](rsemu_bus::spi::SpiBus).
     #[must_use]
     pub fn slave(&self) -> Arc<dyn SpiSlave> {
         Arc::clone(&self.shared) as Arc<dyn SpiSlave>
@@ -1954,7 +1954,7 @@ impl SpiNor {
     /// The contents, for a test, a debugger, or a host that persists them.
     ///
     /// Never has a side effect and never touches the frame state machine —
-    /// this is the side door [`crate::core::space::MemAttrs::debug`] would use
+    /// this is the side door [`rsemu_core::space::MemAttrs::debug`] would use
     /// if a serial part had an address window to read through.
     ///
     /// # Errors
@@ -2530,7 +2530,7 @@ pub static CLASS: DeviceClass = DeviceClass {
 /// # Errors
 ///
 /// [`Error::Config`] if something already claimed the name.
-pub fn register(registry: &mut crate::core::Registry) -> Result<()> {
+pub fn register(registry: &mut rsemu_core::Registry) -> Result<()> {
     registry.add(&CLASS)
 }
 
@@ -2539,14 +2539,14 @@ pub fn register(registry: &mut crate::core::Registry) -> Result<()> {
 /// # Errors
 ///
 /// [`Error::Config`] if the class is already bound.
-pub fn bind(bindings: &mut crate::machine::Bindings) -> Result<()> {
+pub fn bind(bindings: &mut rsemu_core::machine::Bindings) -> Result<()> {
     bindings.bind(CLASS_NAME, |props| Ok(Arc::new(SpiNor::new(props)?)))
 }
 
 /// Register this class's snapshot upgrade steps.
 ///
-/// `crate::machine::default_migrations` calls this, so a save state written by
-/// an older build loads through [`Machine::load`](crate::machine::Machine::load)
+/// [`crate::register`] installs these steps so a save state written by
+/// an older build loads through [`Machine::load`](rsemu_core::machine::Machine::load)
 /// with nothing for the caller to arrange.
 ///
 /// # v1 -> v2: the shifter that v1 never wrote
@@ -2575,7 +2575,7 @@ pub fn bind(bindings: &mut crate::machine::Bindings) -> Result<()> {
 /// # Errors
 ///
 /// [`Error::State`] if a step is already registered for this class.
-pub fn migrations(migrations: &mut crate::core::state::Migrations) -> Result<()> {
+pub fn migrations(migrations: &mut rsemu_core::state::Migrations) -> Result<()> {
     migrations.register(CLASS_NAME, 1, |r, out| {
         let body = r.take(r.remaining())?;
         out.extend_from_slice(body);

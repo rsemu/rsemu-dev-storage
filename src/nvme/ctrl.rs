@@ -1,7 +1,7 @@
 //! The controller itself: the register block, the queues a driver builds in
 //! guest RAM, the PRP walker, and the command set.
 //!
-//! Split from [`super`] the same way [`Hcd`](crate::dev::usb::ehci::Hcd) is
+//! Split from [`super`] the same way [`Hcd`](https://github.com/rsemu/rsemu-dev-usb/blob/master/src/ehci.rs) is
 //! split from its register map: everything here is about NVM Express and
 //! nothing here is about PCI. The transport contributes four things and they
 //! all arrive through setters — the address space this controller masters, the
@@ -66,7 +66,7 @@
 //! that also contains this controller's own BAR. So a driver — by accident or
 //! on purpose — can make a data transfer land on `SQ0TDBL`, and the write
 //! handler is then re-entered from inside itself. A `busy` flag is the
-//! answer, and it is the same answer [`Wire`](crate::core::wire::Wire) gives
+//! answer, and it is the same answer [`Wire`](rsemu_core::wire::Wire) gives
 //! for a re-entrant level change: **the work is iterative, not recursive**. A
 //! re-entrant doorbell write records the new tail and returns; the outermost
 //! [`Controller::run`] re-reads every tail after each command and picks the new
@@ -85,7 +85,7 @@
 //!   the RAM device saves. The controller's own durable state is the register
 //!   file and the queue descriptors below, and a snapshot is never taken with
 //!   half a command executed. This is the same argument
-//!   [`Hcd::save`](crate::dev::usb::ehci::Hcd) makes for a microframe.
+//!   [`Hcd::save`](https://github.com/rsemu/rsemu-dev-usb/blob/master/src/ehci.rs) makes for a microframe.
 //!
 //! A service latency, when it comes, will be a clock domain and a scheduler
 //! event (`ROADMAP.md` §4.7) — and the host's actual I/O time will still not be
@@ -97,16 +97,16 @@ use alloc::sync::{Arc, Weak};
 use alloc::vec;
 use alloc::vec::Vec;
 
-use crate::bus::pci::{Intx, IntxPin};
-use crate::core::error::{BusError, Result};
-use crate::core::space::{
+use rsemu_bus::pci::{Intx, IntxPin};
+use rsemu_core::dev::medium::{Medium, Snapshot};
+use rsemu_core::error::{BusError, Result};
+use rsemu_core::space::{
     AccessConstraints, AddressSpace, MemAttrs, MemOps, MemResult, RequesterId,
 };
-use crate::core::state::{Sink, Source};
-use crate::core::sync::{AtomicBool, AtomicU32, LockRank, Mutex, Ordering};
-use crate::core::value::{Endian, Width};
-use crate::core::wire::{Level, WireSource};
-use crate::dev::medium::{Medium, Snapshot};
+use rsemu_core::state::{Sink, Source};
+use rsemu_core::sync::{AtomicBool, AtomicU32, LockRank, Mutex, Ordering};
+use rsemu_core::value::{Endian, Width};
+use rsemu_core::wire::{Level, WireSource};
 
 // ---------------------------------------------------------------------------
 // shape
@@ -367,9 +367,9 @@ const IDENTIFY_LEN: u64 = 4096;
 
 /// The one namespace this controller presents, and the bytes behind it.
 ///
-/// The medium is [`dev::medium::Medium`](crate::dev::medium::Medium) — the seam a
-/// [`RamStore`](crate::core::space::RamStore) and a
-/// [`blk::Image`](crate::dev::blk) both satisfy — so an NVMe namespace is a
+/// The medium is [`dev::medium::Medium`](rsemu_core::dev::medium::Medium) — the seam a
+/// [`RamStore`](rsemu_core::space::RamStore) and a
+/// [`blk::Image`](crate::blk) both satisfy — so an NVMe namespace is a
 /// qcow2 file for exactly the same reason an ATA drive is, and neither module
 /// parses an image format (`ROADMAP.md` §7.1).
 pub struct Namespace {
@@ -396,13 +396,13 @@ impl Namespace {
     ///
     /// # Errors
     ///
-    /// [`Error::Config`](crate::core::Error::Config) if the block size is not one
+    /// [`Error::Config`](rsemu_core::Error::Config) if the block size is not one
     /// this model supports, or if the medium does not hold a whole number of
     /// blocks — an `Identify Namespace` reporting a capacity the medium cannot
     /// serve is a lie a guest finds out about at the last sector.
     pub fn new(media: Arc<dyn Medium>, lba_shift: u32, read_only: bool) -> Result<Namespace> {
         if !(9..=12).contains(&lba_shift) {
-            return Err(crate::core::error::Error::Config {
+            return Err(rsemu_core::error::Error::Config {
                 at: String::from("nvme.namespace"),
                 message: alloc::format!(
                     "a logical block is 512, 1024, 2048 or 4096 bytes, not 2^{lba_shift}"
@@ -412,7 +412,7 @@ impl Namespace {
         let bytes = media.capacity();
         let lba = 1u64 << lba_shift;
         if bytes == 0 || !bytes.is_multiple_of(lba) {
-            return Err(crate::core::error::Error::Config {
+            return Err(rsemu_core::error::Error::Config {
                 at: String::from("nvme.namespace"),
                 message: alloc::format!(
                     "a namespace holds a whole number of {lba}-byte blocks, and {bytes} bytes is \
@@ -457,12 +457,12 @@ impl Namespace {
     ///
     /// # Errors
     ///
-    /// [`Error::State`](crate::core::Error::State) if the medium could not be read.
+    /// [`Error::State`](rsemu_core::Error::State) if the medium could not be read.
     pub fn contents(&self) -> Result<Vec<u8>> {
         let mut out = vec![0u8; self.media.capacity() as usize];
         self.media
             .read_at(0, &mut out)
-            .map_err(|e| crate::core::error::Error::State(alloc::format!("nvme namespace: {e}")))?;
+            .map_err(|e| rsemu_core::error::Error::State(alloc::format!("nvme namespace: {e}")))?;
         Ok(out)
     }
 
@@ -483,22 +483,22 @@ impl Namespace {
     ///
     /// # Errors
     ///
-    /// [`Error::State`](crate::core::Error::State) if the host refused.
+    /// [`Error::State`](rsemu_core::Error::State) if the host refused.
     pub fn flush(&self) -> Result<()> {
         self.media
             .flush()
-            .map_err(|e| crate::core::error::Error::State(alloc::format!("nvme namespace: {e}")))
+            .map_err(|e| rsemu_core::error::Error::State(alloc::format!("nvme namespace: {e}")))
     }
 
     /// Put `bytes` back on the medium, restoring a captured snapshot.
     ///
     /// # Errors
     ///
-    /// [`Error::State`](crate::core::Error::State) if the medium refused them.
+    /// [`Error::State`](rsemu_core::Error::State) if the medium refused them.
     pub fn restore(&self, bytes: &[u8]) -> Result<()> {
         self.media
             .write_at(0, bytes)
-            .map_err(|e| crate::core::error::Error::State(alloc::format!("nvme namespace: {e}")))
+            .map_err(|e| rsemu_core::error::Error::State(alloc::format!("nvme namespace: {e}")))
     }
 
     /// The byte range `count` blocks at `slba` covers, or `None` if it runs off
@@ -2203,7 +2203,7 @@ impl Controller {
     ///
     /// # Errors
     ///
-    /// [`Error::State`](crate::core::Error::State) for a chunk that describes a
+    /// [`Error::State`](rsemu_core::Error::State) for a chunk that describes a
     /// controller this model could not have been in.
     pub fn load<'a, S: Source<'a> + ?Sized>(&self, r: &mut S) -> Result<()> {
         let mut state = State::new();
@@ -2214,7 +2214,7 @@ impl Controller {
         state.asq = r.read_u64()?;
         state.acq = r.read_u64()?;
         state.aer = r.read_u32()?.min(AER_LIMIT);
-        let bad = |what: &str| crate::core::error::Error::State(alloc::format!("nvme: {what}"));
+        let bad = |what: &str| rsemu_core::error::Error::State(alloc::format!("nvme: {what}"));
         for slot in &mut state.sq {
             if !r.read_bool()? {
                 continue;

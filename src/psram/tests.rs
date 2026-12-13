@@ -6,10 +6,10 @@
 //! array, never to change it.
 
 use super::*;
-use crate::bus::spi::{SpiBus, exchange_wide};
-use crate::core::props::Value;
-use crate::core::state::{MachineShape, Migrations, StateReader, StateWriter};
 use alloc::vec::Vec;
+use rsemu_bus::spi::{SpiBus, exchange_wide};
+use rsemu_core::props::Value;
+use rsemu_core::state::{MachineShape, Migrations, StateReader, StateWriter};
 
 /// A 64 KiB part: big enough for two 1 KiB pages' worth of interesting
 /// addresses, small enough to snapshot in a test.
