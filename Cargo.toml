@@ -35,7 +35,7 @@ exclude = [
 
 [dependencies]
 rsemu-core = { version = "0.2.3", default-features = false }
-rsemu-bus = { version = "0.2", default-features = false }
+rsemu-bus = { version = "0.2", default-features = false, optional = true }
 fstool = { version = ">=0.4.26, <0.4.28", default-features = false, features = ["gzip", "zstd"], optional = true }
 
 [features]
@@ -78,7 +78,7 @@ default = ["std"]
 # no emulator source and no operating system's AHCI driver was opened
 # (ROADMAP.md 1). `no_std + alloc`, no `unsafe`, no dependencies. Needs
 # `bus-pci` for the function and `dev-ata-disk` for the drive.
-dev-ahci = ["rsemu-bus/bus-pci", "dev-ata-disk", "rsemu-core/dev-medium"]
+dev-ahci = ["dep:rsemu-bus", "rsemu-bus/bus-pci", "dev-ata-disk", "rsemu-core/dev-medium"]
 
 # An ATAPI CD-ROM (src/dev/ata/atapi.rs): the packet device that shares
 # `dev-ata-disk`'s cable and none of its command set. `PACKET` and its byte
@@ -297,7 +297,7 @@ dev-flash-cfi = ["rsemu-core/dev-medium"]
 # into the part can be backed by a host file (`--drive firmware=flash.bin`)
 # and `Device::flush` writes it back at the end of a run. That feature is
 # empty -- no dependency, one `no_std` module.
-dev-flash-spinor = ["rsemu-bus/bus-spi", "rsemu-core/dev-medium"]
+dev-flash-spinor = ["dep:rsemu-bus", "rsemu-bus/bus-spi", "rsemu-core/dev-medium"]
 
 # An NCR 5380 SCSI Interface Device (src/dev/ncr5380.rs): the third initiator,
 # and the simplest part of the three -- a bus transceiver with a register file
@@ -369,7 +369,7 @@ dev-ncr53c710 = ["dev-scsi", "rsemu-core/dev-medium"]
 # emulator source was consulted (ROADMAP.md 1). `no_std + alloc`, no `unsafe`,
 # no dependencies. Needs `bus-pci` for the function and `dev-medium` for the
 # medium seam.
-dev-nvme = ["rsemu-bus/bus-pci", "rsemu-core/dev-medium"]
+dev-nvme = ["dep:rsemu-bus", "rsemu-bus/bus-pci", "rsemu-core/dev-medium"]
 
 # QSPI pseudo-static RAM (src/dev/psram.rs): an AP Memory **APS6404L**-class
 # part -- the two to eight megabytes of RAM a microcontroller board hangs off
@@ -384,7 +384,7 @@ dev-nvme = ["rsemu-bus/bus-pci", "rsemu-core/dev-medium"]
 # time the chip select may stay low before the array goes unrefreshed -- as a
 # cycle budget the part checks and reports. Written from the APS6404L
 # datasheet. Needs `bus-spi`.
-dev-psram-qspi = ["rsemu-bus/bus-spi"]
+dev-psram-qspi = ["dep:rsemu-bus", "rsemu-bus/bus-spi"]
 
 # The name `dev-riscv`, which `rsemu-dev-platform` owns: a flag here, because the code
 # here checks it; `rsemu-dev-platform` turns it on in this crate where it depends on it.
@@ -453,7 +453,7 @@ dev-wd33c93 = ["dev-scsi", "rsemu-core/dev-medium"]
 
 # Pulls in `std`. Without it the crate is `no_std + alloc`, which CI builds on
 # every commit — the emulation core must never depend on `std` (ROADMAP.md §0).
-std = ["rsemu-bus/std", "rsemu-core/std"]
+std = ["rsemu-bus?/std", "rsemu-core/std"]
 
 [lints.rust]
 # Scoped `#[allow(unsafe_code)]` only in the subsystems rsemu's CLAUDE.md lists.
