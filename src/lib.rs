@@ -128,7 +128,7 @@ pub mod dfuse;
 // module.
 #[allow(unused_variables)]
 pub fn register(c: &mut crate::machine::Catalog) -> crate::core::Result<()> {
-    c.family("dev-storage", |c| {
+    c.versioned_family("dev-storage", crate::VERSION, |c| {
         #[cfg(any(feature = "dev-flash-cfi", feature = "dev-flash-spinor"))]
         c.add_classes(
             crate::dev::flash::register,
