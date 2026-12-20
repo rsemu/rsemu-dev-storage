@@ -10,6 +10,15 @@ rsemu 0.0.29. For the history of this code before 0.1.0, see
 [rsemu's changelog](https://github.com/rsemu/rsemu/blob/master/CHANGELOG.md).
 
 ## [Unreleased]
+## [0.2.4](https://github.com/rsemu/rsemu-dev-storage/compare/v0.2.3...v0.2.4) - 2026-12-20
+
+### Added
+
+- *(dev-sd-spi)* expose SD card slots on a transactional SPI bus
+
+### Fixed
+
+- *(dev-sd-card)* preserve the configured bus mode on empty sockets
 ## [0.2.3](https://github.com/rsemu/rsemu-dev-storage/compare/v0.2.2...v0.2.3) - 2026-12-13
 
 ### Other
