@@ -46,6 +46,27 @@ on both dependencies and keep the component features you need.
 
 The rsemu dependencies declared by this crate are `rsemu-core`, `rsemu-bus`.
 
+## SD memory on SPI
+
+Enable `dev-sd-spi` for the SPI target and SD card. A machine can attach
+an optional drive named `sd` to chip select 0 on the bus `spi0`.
+
+```text
+object reader "sd.spi" { bus = "spi0", cs = 0, slot = "sd0" }
+object card "sd.card" { slot = "sd0", mode = "spi", drive = "sd" }
+```
+
+Supply `--drive sd=card.img` to insert the image. Without a drive, this
+socket is empty. Add `size = 8M` to the card for a blank fallback.
+
+Use transactional SPI mode 0 with eight-bit MSB-first words. Select
+`Some(ChipSelect(0))`, transfer all six bytes of CMD0, then clock `0xff`
+until the card answers `0x01`. Call `select(None)` between command groups.
+Keep the card selected through each command, response and data block,
+including its two CRC bytes. CMD55 and ACMD41 can use separate selections.
+The SPI adapter and card save their in-flight state separately. A restoring
+master uses `restore_select` to resume a transfer without a new select edge.
+
 ## Developing
 
 Clone [rsemu-dev](https://github.com/rsemu/rsemu-dev) and run these commands

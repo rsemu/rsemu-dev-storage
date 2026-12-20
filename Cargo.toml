@@ -434,6 +434,10 @@ dev-scsi = ["rsemu-core/dev-medium"]
 # machine runs, through the same seam every other drive uses.
 dev-sd-card = ["rsemu-core/dev-medium"]
 
+# SD memory cards on a transactional, byte-wide SPI bus. The adapter
+# shares its slot and media with the native SD protocol model.
+dev-sd-spi = ["dev-sd-card", "dep:rsemu-bus", "rsemu-bus/bus-spi"]
+
 # A Western Digital WD33C93A SCSI Bus Interface Controller (src/dev/wd33c93.rs):
 # the initiator half. Two host addresses and twenty-six registers behind an
 # auto-incrementing Address register, the Auxiliary Status and SCSI Status

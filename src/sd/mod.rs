@@ -29,6 +29,9 @@ pub mod card;
 #[cfg(feature = "dev-emmc")]
 #[cfg_attr(docsrs, doc(cfg(feature = "dev-emmc")))]
 pub mod emmc;
+#[cfg(feature = "dev-sd-spi")]
+#[cfg_attr(docsrs, doc(cfg(feature = "dev-sd-spi")))]
+pub mod spi;
 
 pub use card::{BusMode, CardDevice, Data, Identity, IdentityText, Phase, Reply, SdCard};
 
@@ -200,6 +203,8 @@ pub fn register(registry: &mut rsemu_core::Registry) -> rsemu_core::error::Resul
     card::register(registry)?;
     #[cfg(feature = "dev-emmc")]
     emmc::register(registry)?;
+    #[cfg(feature = "dev-sd-spi")]
+    spi::register(registry)?;
     Ok(())
 }
 
@@ -212,6 +217,8 @@ pub fn bind(bindings: &mut rsemu_core::machine::Bindings) -> rsemu_core::error::
     card::bind(bindings)?;
     #[cfg(feature = "dev-emmc")]
     emmc::bind(bindings)?;
+    #[cfg(feature = "dev-sd-spi")]
+    spi::bind(bindings)?;
     Ok(())
 }
 
@@ -222,5 +229,7 @@ pub fn schemas() -> alloc::vec::Vec<rsemu_core::machine::validate::ClassSchema> 
         card::schema(),
         #[cfg(feature = "dev-emmc")]
         emmc::schema(),
+        #[cfg(feature = "dev-sd-spi")]
+        spi::schema(),
     ]
 }

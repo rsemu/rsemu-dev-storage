@@ -1196,6 +1196,13 @@ impl SdCard {
         }
     }
 
+    /// Number of bytes in the next SPI data token. This includes short
+    /// SDSC reads and register transfers such as ACMD51.
+    #[cfg(feature = "dev-sd-spi")]
+    pub(super) fn transfer_len(&self) -> Option<usize> {
+        self.state.lock().transfer.as_ref().map(|t| t.len as usize)
+    }
+
     /// Take the next bytes of a card-to-host transfer.
     pub fn read_data(&self, dst: &mut [u8]) -> Data {
         let mut state = self.state.lock();
@@ -1427,7 +1434,13 @@ impl SdCard {
             }
             cmd::SEND_CSD | cmd::SEND_CID => {
                 let target = (arg >> 16) as u16;
-                if state.phase != Phase::Standby || target != state.rca {
+                if self.mode == BusMode::Spi {
+                    // SPI reads either register from an initialized card
+                    // without selecting an RCA (Physical Layer §7.2).
+                    if state.phase != Phase::Transfer {
+                        return self.illegal(state, index);
+                    }
+                } else if state.phase != Phase::Standby || target != state.rca {
                     return Reply::None;
                 }
                 let register = if index == cmd::SEND_CSD {
@@ -1571,6 +1584,13 @@ impl SdCard {
 
     fn app_command(&self, state: &mut Volatile, index: u8, arg: u32) -> Reply {
         match index {
+            // ACMD23 gives a pre-erase hint for a subsequent CMD25. No
+            // pre-erase delay here. Unlike CMD23 it never limits the count.
+            23 if self.mode == BusMode::Spi && state.phase == Phase::Transfer => Reply::Short {
+                index,
+                value: Self::take_status(state) | APP_CMD,
+                busy: false,
+            },
             cmd::A_SD_SEND_OP_COND => {
                 if state.phase != Phase::Idle {
                     return self.illegal(state, index);
@@ -1968,7 +1988,7 @@ impl SdCard {
         status
     }
 
-    fn ocr(&self, ready: bool) -> u32 {
+    pub(super) fn ocr(&self, ready: bool) -> u32 {
         // §5.1. Bits 23:15 are the 2.7-3.6 V window this card works in; bit 31
         // says the power-up sequence has finished and bit 30 — only meaningful
         // once it has — is the card capacity status.
