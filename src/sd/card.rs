@@ -333,6 +333,15 @@ pub enum BusMode {
     Spi,
 }
 
+impl BusMode {
+    fn read(r: &mut rsemu_core::props::Reader<'_>) -> Result<Self> {
+        Ok(match r.or_enum("mode", "sd", &["sd", "spi"])? {
+            "spi" => Self::Spi,
+            _ => Self::Sd,
+        })
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Responses
 // ---------------------------------------------------------------------------
@@ -861,10 +870,7 @@ impl SdCard {
         let year = r.or_range("year", 2024u64, 2000..=2255)? as u16;
         let month = r.or_range("month", 1u64, 1..=12)? as u8;
         let rca = r.or_range("rca", 1u64, 1..=0xffff)? as u16;
-        let mode = match r.or_enum("mode", "sd", &["sd", "spi"])? {
-            "spi" => BusMode::Spi,
-            _ => BusMode::Sd,
-        };
+        let mode = BusMode::read(&mut r)?;
         // Read by `CardDevice`, which owns the rendezvous; touched here so the
         // reader does not report it as unknown.
         let _ = r.optional_str("slot")?;
@@ -2907,7 +2913,9 @@ impl CardDevice {
                     month: 1,
                 },
             )?;
-            Arc::new(SdCard::with_identity(id, BusMode::Sd, 1)?)
+            // Replacement cards inherit this placeholder's transport.
+            let mode = BusMode::read(&mut props.reader())?;
+            Arc::new(SdCard::with_identity(id, mode, 1)?)
         } else {
             Arc::new(SdCard::new(props)?)
         };

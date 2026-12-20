@@ -1389,3 +1389,17 @@ fn clearing_needs_the_password_and_setting_needs_the_old_one() {
     card.power_cycle();
     assert!(!card.is_locked(), "no password, nothing to lock");
 }
+
+#[test]
+fn a_card_inserted_in_an_empty_spi_socket_keeps_the_requested_transport() {
+    let props = Props::new()
+        .with("drive", Value::from("sd"))
+        .with("mode", Value::from("spi"));
+    let socket = CardDevice::new(&props).unwrap();
+    assert!(socket.media().bays()[0].medium.is_none());
+    socket
+        .media()
+        .insert("card", medium::from_bytes(&[0; 4096]), false)
+        .unwrap();
+    assert_eq!(socket.card().bus_mode(), BusMode::Spi);
+}
