@@ -2137,7 +2137,7 @@ impl Device for SpiNor {
                     media.describe()
                 )));
             }
-            _ => w.write_bytes(&self.contents())?,
+            _ => crate::capture(w, self.size(), |dst| self.read_contents(0, dst))?,
         }
         // The shifter first, though it is written last: its lock ranks *above*
         // a device's own state (`bus::spi::SHIFTER_RANK` against

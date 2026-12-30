@@ -1403,3 +1403,47 @@ fn a_card_inserted_in_an_empty_spi_socket_keeps_the_requested_transport() {
         .unwrap();
     assert_eq!(socket.card().bus_mode(), BusMode::Spi);
 }
+
+#[test]
+fn a_failed_read_cannot_be_saved_as_an_erased_card() {
+    #[derive(Debug)]
+    struct FailedRead;
+    impl Medium for FailedRead {
+        fn capacity(&self) -> u64 {
+            4096
+        }
+
+        fn read_at(&self, _: u64, dst: &mut [u8]) -> rsemu_core::space::MemResult {
+            dst[0] = 0xa5;
+            Err(rsemu_core::error::BusError::Unassigned)
+        }
+
+        fn write_at(&self, _: u64, _: &[u8]) -> rsemu_core::space::MemResult {
+            Ok(())
+        }
+    }
+
+    let id = Identity::new(512 * 1024, true, false, text()).unwrap();
+    let card = SdCard::with_medium(id, BusMode::Sd, 1, Arc::new(FailedRead)).unwrap();
+    let mut writer = StateWriter::new(MachineShape::new());
+    let mut chunk = writer.chunk("card", "sd", 1).unwrap();
+    assert!(matches!(card.save(&mut chunk), Err(Error::State(_))));
+    assert!(chunk.is_empty());
+}
+
+#[test]
+fn a_captured_card_keeps_the_erased_tail_and_refuses_excessive_lengths() {
+    let id = Identity::new(HIGH_CAPACITY_UNIT, true, false, text()).unwrap();
+    let card = SdCard::with_medium(id, BusMode::Sd, 1, medium::from_bytes(b"card")).unwrap();
+    let mut writer = StateWriter::new(MachineShape::new());
+    let mut chunk = writer.chunk("card", "sd", 1).unwrap();
+    assert!(crate::capture(&mut chunk, u64::MAX, |_| unreachable!()).is_err());
+    assert!(chunk.is_empty());
+    card.save(&mut chunk).unwrap();
+    let view = writer.reader();
+    let saved = view.load("card", "sd", 1, &Migrations::new()).unwrap();
+    let bytes = saved.reader().read_bytes().unwrap();
+    assert_eq!(bytes.len() as u64, HIGH_CAPACITY_UNIT);
+    assert_eq!(&bytes[..4], b"card");
+    assert!(bytes[4..].iter().all(|&b| b == 0));
+}

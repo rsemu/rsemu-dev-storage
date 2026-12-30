@@ -2077,7 +2077,11 @@ impl AtaDisk {
         // `dev-flash-cfi` do theirs, so the encoding of a RAM-backed drive is
         // unchanged and its state hash is what it always was.
         match self.media.snapshot() {
-            Snapshot::Capture => w.write_bytes(&self.contents()?)?,
+            Snapshot::Capture => crate::capture(w, self.id.capacity(), |dst| {
+                self.media
+                    .read_at(0, dst)
+                    .map_err(|e| medium::error_at(0, e))
+            })?,
             Snapshot::Reference => {
                 // Flush *first*: the reference is only worth anything if the
                 // file on disk holds what the guest had written by the moment

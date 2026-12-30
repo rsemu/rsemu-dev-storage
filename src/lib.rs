@@ -14,6 +14,32 @@ extern crate alloc;
 /// Package version of this crate, for recording the build alongside a snapshot.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
+/// Capture exactly the logical capacity, including a card's erased tail.
+/// Length prefixes in the wire format are 64-bit even on a 32-bit host.
+/// Never truncate a drive to the host's pointer width or keep a partial
+/// image after a read error.
+#[cfg(any(
+    feature = "dev-ata-disk",
+    feature = "dev-scsi",
+    feature = "dev-nvme",
+    feature = "dev-sd-card",
+    feature = "dev-psram-qspi",
+    feature = "dev-flash-cfi",
+    feature = "dev-flash-spinor",
+))]
+fn capture(
+    w: &mut rsemu_core::state::ChunkWriter<'_>,
+    capacity: u64,
+    read: impl FnOnce(&mut [u8]) -> rsemu_core::Result<()>,
+) -> rsemu_core::Result<()> {
+    let len = usize::try_from(capacity).map_err(|_| {
+        rsemu_core::Error::State(alloc::format!(
+            "cannot capture {capacity} bytes on this host"
+        ))
+    })?;
+    w.write_bytes_with(len, read)
+}
+
 #[cfg(feature = "dev-ata-disk")]
 #[cfg_attr(docsrs, doc(cfg(feature = "dev-ata-disk")))]
 pub mod ata;

@@ -737,7 +737,11 @@ impl Device for Nvme {
         // it, so what is on disk matches the moment the snapshot was taken.
         let ns = self.ctrl.namespace();
         match ns.snapshot() {
-            Snapshot::Capture => w.write_bytes(&ns.contents()?)?,
+            Snapshot::Capture => crate::capture(w, ns.medium().capacity(), |dst| {
+                ns.medium()
+                    .read_at(0, dst)
+                    .map_err(|e| Error::State(alloc::format!("nvme namespace: {e}")))
+            })?,
             Snapshot::Reference => {
                 ns.flush()?;
                 w.write_bytes(ns.describe().as_bytes())?;

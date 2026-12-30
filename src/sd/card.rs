@@ -1132,11 +1132,12 @@ impl SdCard {
         })
     }
 
-    /// The whole array as a fresh vector, for a snapshot or a test.
+    /// A best-effort copy of the whole array for inspection. Use a
+    /// machine snapshot to propagate a drive's read errors.
     #[must_use]
     pub fn contents(&self) -> Vec<u8> {
         let mut out = alloc::vec![0u8; self.id.capacity as usize];
-        // Cannot fail: the length is the store's own.
+        // An external medium can fail even on an in-range read.
         let _ = self.media.read_at(0, &mut out);
         out
     }
@@ -2266,9 +2267,9 @@ impl SdCard {
             w.write_u8(state.transfer.as_ref().map_or(0, |t| t.part))?;
         }
         for store in parts.boot.iter().chain(::core::iter::once(&parts.rpmb)) {
-            let mut bytes = alloc::vec![0u8; store.len() as usize];
-            let _ = store.read_at(0, &mut bytes);
-            w.write_bytes(&bytes)?;
+            crate::capture(w, store.len(), |dst| {
+                store.read_at(0, dst).map_err(|e| medium::error_at(0, e))
+            })?;
         }
         Ok(())
     }
@@ -2330,7 +2331,11 @@ impl SdCard {
             )));
         }
         if self.media.captures() {
-            w.write_bytes(&self.contents())?;
+            crate::capture(w, self.id.capacity, |dst| {
+                self.media
+                    .read_at(0, dst)
+                    .map_err(|e| medium::error_at(0, e))
+            })?;
         } else {
             // Flush *first*, as `ata.disk` does for a referenced medium: the
             // reference is only worth anything if the file holds what the

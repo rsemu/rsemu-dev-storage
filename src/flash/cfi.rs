@@ -1892,7 +1892,9 @@ impl Device for Cfi {
             .as_ref()
             .map_or(Snapshot::Capture, |m| m.snapshot())
         {
-            Snapshot::Capture => w.write_bytes(&self.array.contents())?,
+            Snapshot::Capture => crate::capture(w, self.array.geometry().size(), |dst| {
+                self.array.read_contents(0, dst)
+            })?,
             Snapshot::Reference => {
                 // Write back *first*, for the reason `ata.disk` gives: the
                 // reference is only worth anything if the file holds what the

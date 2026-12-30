@@ -1011,9 +1011,7 @@ impl Device for Psram {
     }
 
     fn save(&self, w: &mut ChunkWriter<'_>) -> Result<()> {
-        let mut contents = alloc::vec![0u8; self.shared.size as usize];
-        let _ = self.shared.array.read_at(0, &mut contents);
-        w.write_bytes(&contents)?;
+        crate::capture(w, self.size(), |dst| self.read_contents(0, dst))?;
         // The shifter first, though it is written last: its lock ranks *above*
         // a device's own state (`bus::spi::SHIFTER_RANK` against
         // `LockRank::DEVICE`), so taking it while holding the state lock would

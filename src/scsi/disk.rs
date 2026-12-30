@@ -970,7 +970,11 @@ impl Target for ScsiDisk {
         // The medium first, on its own terms — the argument is
         // `dev::medium::Snapshot`'s, and `ata.disk` makes the same call.
         match self.media.snapshot() {
-            Snapshot::Capture => w.write_bytes(&self.contents()?)?,
+            Snapshot::Capture => crate::capture(w, self.blocks * BLOCK, |dst| {
+                self.media
+                    .read_at(0, dst)
+                    .map_err(|e| medium::error_at(0, e))
+            })?,
             Snapshot::Reference => {
                 self.media.flush().map_err(|e| medium::error_at(0, e))?;
                 w.write_bytes(self.media.describe().as_bytes())?;

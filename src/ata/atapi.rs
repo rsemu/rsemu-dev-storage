@@ -1442,12 +1442,9 @@ impl AtapiDrive {
             Some(ref disc) => {
                 w.write_bool(true)?;
                 match disc.snapshot() {
-                    Snapshot::Capture => {
-                        let mut bytes = alloc::vec![0u8; disc.capacity() as usize];
-                        disc.read_at(0, &mut bytes)
-                            .map_err(|e| medium::error_at(0, e))?;
-                        w.write_bytes(&bytes)?;
-                    }
+                    Snapshot::Capture => crate::capture(w, disc.capacity(), |dst| {
+                        disc.read_at(0, dst).map_err(|e| medium::error_at(0, e))
+                    })?,
                     Snapshot::Reference => w.write_bytes(disc.describe().as_bytes())?,
                     Snapshot::Refuse => {
                         return Err(Error::State(format!(
